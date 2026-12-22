@@ -1,0 +1,6 @@
+<Project>
+  <PropertyGroup Condition="'$(PlatformToolset)' == 'v143' and '$(VisualStudioVersion)' == '18.0'">
+    <PlatformToolset>v145</PlatformToolset>
+    <VCToolsVersion>$([System.Environment]::GetEnvironmentVariable('VCToolsVersion'))</VCToolsVersion>
+  </PropertyGroup>
+</Project>
