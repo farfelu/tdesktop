@@ -1,8 +1,28 @@
 # Updating your Windows x64 build
 
-Double-click `update.bat` in File Explorer to merge the latest stable tag
-and build `out/Release/Telegram.exe`. The built-in updater is disabled.
-Close the custom client before rebuilding so Windows can replace its files.
+Launch `D:\Programs\Telegram\Telegram.exe` for daily use. Double-click
+`D:\Programs\Telegram\update.bat` or the checkout's `update.bat` to merge the
+latest stable tag, build, install and launch it. Both launchers use the same
+checkout. Keep the checkout and its sibling build caches in place.
+
+The production client checks GitHub's latest Telegram Desktop release
+about 30 seconds after opening and every eight hours while running. It
+checks the version file on newer tags and shows one reminder per newer
+stable version. A failed connection or locked window delays the check.
+Only release metadata is fetched. The built-in installer is disabled.
+
+You can keep using the production client during the build. After a successful
+build, the script stages the new program files and asks only the production
+client to quit. Finish calls before updating. If it can't close normally,
+exit that client from the system tray and rerun the updater. A failed build
+leaves the running installation alone.
+
+The updater replaces `Telegram.exe`, files under `modules`, and the local
+`update.bat` launcher. It keeps the replaced program files in
+`D:\Programs\Telegram\previous` and restores them on a replacement error.
+It never copies or replaces `TelegramForcePortable` during deployment.
+This folder holds your local account sessions, settings and sticker history.
+The program backup does not back up this data.
 
 The script uses Git, Python 3.10 and Visual Studio with MSVC 14.44 x64,
 Windows SDK 10.0.26100.0 and C++ CMake tools. It loads the x64 developer
@@ -13,7 +33,9 @@ environment itself. You can also run these commands from PowerShell.
 | `py -3.10 update.py --check` | Check the toolchain and find the latest stable tag without merging or building. |
 | `py -3.10 update.py --build-only` | Build your local files, including uncommitted edits, without updating the checkout. |
 | `py -3.10 update.py --build-only --debug` | Build the local Debug client in `out/Debug`. |
-| `py -3.10 update.py` | Merge the latest stable tag into `codex/custom`, sync pinned submodules and build. |
+| `py -3.10 update.py` | Merge the latest stable tag into `codex/custom`, sync pinned submodules and build without deploying. |
+| `update.bat` | Merge, build Release, deploy to `D:\Programs\Telegram` and launch. |
+| `update.bat --build-only --deploy` | Build and deploy the current checkout without merging. |
 
 Keep the script and your feature changes committed on `codex/custom`.
 The updater reads tags from the official Telegram Desktop repository,
@@ -49,7 +71,10 @@ The environment variables `TDESKTOP_API_ID` and `TDESKTOP_API_HASH` take
 precedence. If both pairs are blank, the build uses [limited test
 credentials](api_credentials.md), which can cause login errors.
 
-On a new Release build the script creates `out/Release/TelegramForcePortable`.
+Production deployment requires personal credentials. Sign in once in the
+production client. It uses its own profile, separate from the installed
+Telegram and the development builds. On a new development Release build
+the script creates `out/Release/TelegramForcePortable`.
 Keep that folder with the executable. It holds the custom client's login,
 settings and cache in its own `tdata` folder. Sign in separately. The
 installed client keeps its own profile. If the Release folder already

@@ -751,6 +751,8 @@ PRIVATE
     core/update_channel.h
     core/update_checker.cpp
     core/update_checker.h
+    core/update_reminder.cpp
+    core/update_reminder.h
     core/update_keys.cpp
     core/update_keys.h
     core/update_unpack.cpp
@@ -3250,6 +3252,7 @@ if (MSVC)
     target_link_libraries(Telegram
     PRIVATE
         delayimp
+        dnsapi
     )
     target_link_options(Telegram
     PRIVATE

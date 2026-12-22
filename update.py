@@ -5,12 +5,15 @@ import json
 import os
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import sys
+import tempfile
 
 
 UPSTREAM = 'https://github.com/telegramdesktop/tdesktop.git'
 BRANCH = 'codex/custom'
+PRODUCTION = Path(r'D:\Programs\Telegram')
 
 
 def git(*args):
@@ -77,6 +80,74 @@ def build(*command):
     subprocess.run(command, check=True)
 
 
+def close_production(exe):
+    script = """
+        $ErrorActionPreference = 'Stop'
+        $exe = $env:TDESKTOP_PRODUCTION_EXE
+        $client = Get-Process -Name Telegram -ErrorAction SilentlyContinue |
+            Where-Object { $_.Path -eq $exe }
+        if ($client) {
+            $quit = Start-Process -FilePath $exe -WorkingDirectory (Split-Path $exe) -ArgumentList '-quit' -WindowStyle Hidden -PassThru
+            foreach ($process in $client) {
+                if (!$process.WaitForExit(30000)) {
+                    throw "Close $exe from the system tray and run the updater again."
+                }
+            }
+            if (!$quit.WaitForExit(10000)) { throw 'Timeout closing the client.' }
+        }
+        exit 0
+    """
+    subprocess.run(
+        ['powershell.exe', '-NoProfile', '-NonInteractive', '-Command', script],
+        env=dict(os.environ, TDESKTOP_PRODUCTION_EXE=str(exe)), check=True)
+
+
+def deploy(output, target):
+    exe = target / 'Telegram.exe'
+    profile = target / 'TelegramForcePortable'
+    if exe.exists() and not (profile.is_dir() and (target / 'update.bat').is_file()):
+        sys.exit(f'Unmanaged installation at {target}. Leaving it untouched.')
+    target.mkdir(parents=True, exist_ok=True)
+    profile.mkdir(exist_ok=True)
+    backup = target / 'previous'
+    with tempfile.TemporaryDirectory(dir=target, prefix='.build-') as folder:
+        stage = Path(folder)
+        shutil.copy2(output / exe.name, stage / exe.name)
+        shutil.copytree(output / 'modules', stage / 'modules',
+                        ignore=shutil.ignore_patterns('*.pdb'))
+        launcher = Path(__file__).with_name('update.bat').resolve(strict=True)
+        (stage / 'update.bat').write_text(f'@"{launcher}" %*\n', encoding='ascii')
+        files = [file.relative_to(stage) for file in (stage / 'modules').rglob('*')
+                 if file.is_file()]
+        files.extend([Path('update.bat'), Path(exe.name)])
+        if exe.exists():
+            print('Closing the production client and backing up its program files.', flush=True)
+            close_production(exe)
+        for name in files:
+            if (target / name).exists():
+                saved = backup / name
+                saved.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(target / name, saved)
+        replaced = []
+        try:
+            for name in files:
+                dest = target / name
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                existed = dest.exists()
+                (stage / name).replace(dest)
+                replaced.append((name, existed))
+        except OSError:
+            for name, existed in reversed(replaced):
+                if existed:
+                    shutil.copy2(backup / name, target / name)
+                else:
+                    (target / name).unlink()
+            raise
+    print('Deployed', exe, flush=True)
+    subprocess.Popen([exe], cwd=target, creationflags=subprocess.DETACHED_PROCESS,
+                     stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+
 def main():
     os.chdir(Path(__file__).resolve().parent)
     parser = argparse.ArgumentParser(description=__doc__)
@@ -86,7 +157,11 @@ def main():
     mode.add_argument('--build-only', action='store_true',
                       help='Build local edits without updating Git')
     parser.add_argument('--debug', action='store_true', help='Build Debug instead of Release')
+    parser.add_argument('--deploy', action='store_true',
+                        help='Install a successful Release build and launch it')
     args = parser.parse_args()
+    if args.deploy and (args.debug or args.check):
+        parser.error('--deploy requires a Release build')
     native_tools()
     if not args.build_only:
         tag, oid = latest_stable()
@@ -128,6 +203,8 @@ def main():
             f'-DTDESKTOP_API_HASH={api_hash}',
         ]
     else:
+        if args.deploy:
+            sys.exit('Set your personal API credentials before deploying.')
         print('Using Telegram test credentials for local testing only.', flush=True)
         credentials = ['-DTDESKTOP_API_TEST=ON']
 
@@ -139,11 +216,18 @@ def main():
     cache = Path('out/CMakeCache.txt').read_text(encoding='utf-8').splitlines()
     if 'DESKTOP_APP_ENABLE_LTO:BOOL=OFF' not in cache:
         sys.exit('Expected LTO to be disabled.')
+    if args.deploy and not {
+        'TDESKTOP_API_TEST:BOOL=OFF',
+        'DESKTOP_APP_DISABLE_AUTOUPDATE:BOOL=ON',
+    }.issubset(cache):
+        sys.exit('Expected personal credentials and disabled automatic updates.')
     output = Path('out') / config
     if config == 'Release' and not (output / 'tdata').exists():
         (output / 'TelegramForcePortable').mkdir(parents=True, exist_ok=True)
     build('cmake', '--build', 'out', '--config', config, '--target', 'Telegram')
     print('Built', (output / 'Telegram.exe').resolve(strict=True))
+    if args.deploy:
+        deploy(output, PRODUCTION)
 
 
 if __name__ == '__main__':
@@ -151,3 +235,5 @@ if __name__ == '__main__':
         main()
     except subprocess.CalledProcessError as error:
         sys.exit(f'{error.cmd[0]} failed with exit code {error.returncode}.')
+    except OSError as error:
+        sys.exit(str(error))

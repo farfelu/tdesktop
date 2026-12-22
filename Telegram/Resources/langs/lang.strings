@@ -686,6 +686,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 "lng_settings_install_beta" = "Install beta versions";
 "lng_settings_current_version" = "Version {version}";
 "lng_settings_check_now" = "Check for updates";
+"lng_custom_release_available" = "Telegram Desktop {version} is available.\n\nRun update.bat in your Telegram folder to build and install this stable release. Your custom client won’t update automatically.";
 "lng_settings_update_checking" = "Checking for updates...";
 "lng_settings_latest_installed" = "Latest version is installed";
 "lng_settings_update_ready" = "New version is ready";
