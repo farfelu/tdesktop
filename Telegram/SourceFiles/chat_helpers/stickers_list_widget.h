@@ -15,6 +15,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "data/data_message_reaction_id.h"
 #include "ui/effects/animations.h"
 #include "ui/round_rect.h"
+#include "ui/widgets/tooltip.h"
 
 class QPainter;
 class StickerPremiumMark;
@@ -92,7 +93,9 @@ struct StickersListDescriptor {
 	uint64 excludeSetId = 0;
 };
 
-class StickersListWidget final : public TabbedSelector::Inner {
+class StickersListWidget final
+	: public TabbedSelector::Inner
+	, public Ui::AbstractTooltipShower {
 public:
 	using Mode = StickersListMode;
 
@@ -117,6 +120,9 @@ public:
 	rpl::producer<TabbedSelector::Action> choosingUpdated() const;
 
 	void refreshRecent() override;
+	QString tooltipText() const override;
+	QPoint tooltipPos() const override;
+	bool tooltipWindowActive() const override;
 	void preloadImages() override;
 	void clearSelection() override;
 	object_ptr<TabbedSelector::InnerFooter> createFooter() override;

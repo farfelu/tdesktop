@@ -3141,7 +3141,15 @@ base::unique_qptr<Ui::PopupMenu> StickersListWidget::fillContextMenu(
 		}, &icons->menuStickerSet);
 	}
 
-	if (const auto id = set.id; id == Data::Stickers::RecentSetId) {
+	const auto popular = (set.id == Data::Stickers::PopularSetId);
+	if (_mode == Mode::Full
+		&& (popular || set.id == Data::Stickers::RecentSetId)) {
+		menu->addAction((popular
+			? tr::lng_popular_stickers_remove
+			: tr::lng_recent_stickers_remove)(tr::now), [=] {
+			document->owner().stickers().forgetSticker(document);
+		}, &icons->menuRecentRemove);
+	} else if (const auto id = set.id; id == Data::Stickers::RecentSetId) {
 		menu->addAction(tr::lng_recent_stickers_remove(tr::now), [=] {
 			Api::ToggleRecentSticker(
 				document,
@@ -3599,7 +3607,7 @@ void StickersListWidget::refreshEffects() {
 void StickersListWidget::refreshMySets() {
 	auto wasSets = base::take(_mySets);
 	_favedStickersMap.clear();
-	_mySets.reserve(defaultSetsOrder().size() + 3);
+	_mySets.reserve(defaultSetsOrder().size() + 4);
 
 	refreshFavedStickers();
 	refreshRecentStickers(false);
@@ -3882,45 +3890,81 @@ auto StickersListWidget::collectRecentStickers() -> std::vector<Sticker> {
 void StickersListWidget::refreshRecentStickers(bool performResize) {
 	clearSelection();
 
-	auto recentPack = collectRecentStickers();
-	if (_section == Section::Stickers) {
-		_recentShownCount = recentPack.size();
-	}
-	const auto recentIt = ranges::find_if(_mySets, [](auto &set) {
-		return set.id == Data::Stickers::RecentSetId;
-	});
-	if (!recentPack.empty()) {
-		const auto shortName = QString();
-		const auto externalLayout = false;
+	auto changed = false;
+	auto position = (!_mySets.empty()
+		&& _mySets.front().id == Data::Stickers::FavedSetId) ? 1 : 0;
+	const auto put = [&](
+			uint64 id,
+			const QString &title,
+			std::vector<Sticker> pack) {
+		const auto i = _mySets.begin() + position;
+		const auto exists = (i != _mySets.end() && i->id == id);
+		if (pack.empty()) {
+			if (exists) {
+				_mySets.erase(i);
+				changed = true;
+			}
+			return;
+		}
+		const auto size = int(pack.size());
 		auto set = Set(
-			Data::Stickers::RecentSetId,
+			id,
 			nullptr,
 			(SetFlag::Official | SetFlag::Special),
-			(_isEffects
-				? tr::lng_effect_stickers_title(tr::now)
-				: tr::lng_recent_stickers(tr::now)),
-			shortName,
-			recentPack.size(),
-			externalLayout,
-			std::move(recentPack));
-		if (recentIt == _mySets.end()) {
-			const auto where = (_mySets.empty()
-				|| _mySets.begin()->id != Data::Stickers::FavedSetId)
-				? _mySets.begin()
-				: (_mySets.begin() + 1);
-			_mySets.insert(where, std::move(set));
+			title,
+			QString(),
+			size,
+			false,
+			std::move(pack));
+		if (exists) {
+			std::swap(*i, set);
+			takeHeavyData(*i, set);
 		} else {
-			std::swap(*recentIt, set);
-			takeHeavyData(*recentIt, set);
+			_mySets.insert(i, std::move(set));
+			changed = true;
 		}
-	} else if (recentIt != _mySets.end()) {
-		_mySets.erase(recentIt);
+		++position;
+	};
+	auto recent = std::vector<Sticker>();
+	if (_mode == Mode::Full) {
+		const auto &usage = session().data().stickers().stickerUsage();
+		const auto skipPremium = !session().premiumPossible();
+		const auto sections = usage.sections([&](DocumentData *document) {
+			return _favedStickersMap.contains(document)
+				|| (skipPremium && document->isPremiumSticker());
+		});
+		auto popular = std::vector<Sticker>();
+		for (const auto document : sections.popular) {
+			popular.push_back(Sticker{ document });
+		}
+		put(Data::Stickers::PopularSetId,
+			tr::lng_popular_stickers(tr::now),
+			std::move(popular));
+		for (const auto document : sections.recent) {
+			recent.push_back(Sticker{ document });
+		}
+		_custom.assign(recent.size(), false);
+	} else {
+		recent = collectRecentStickers();
 	}
+	if (_section == Section::Stickers) {
+		_recentShownCount = recent.size();
+	}
+	put(Data::Stickers::RecentSetId,
+		(_isEffects
+			? tr::lng_effect_stickers_title(tr::now)
+			: tr::lng_recent_stickers(tr::now)),
+		std::move(recent));
 
 	if ((_section == Section::Stickers || _section == Section::Featured)
 			&& performResize) {
 		resizeToWidth(width());
+		if (changed) {
+			refreshIcons(ValidateIconAnimations::None);
+			refreshSettingsVisibility();
+		}
 		updateSelected();
+		repaintItems();
 	}
 }
 
@@ -4061,9 +4105,13 @@ std::vector<StickerIcon> StickersListWidget::fillIcons() {
 		++i;
 		result.emplace_back(Data::Stickers::FavedSetId);
 	}
+	if (i != _mySets.size() && _mySets[i].id == Data::Stickers::PopularSetId) {
+		++i;
+		result.emplace_back(Data::Stickers::PopularSetId);
+	}
 	if (i != _mySets.size() && _mySets[i].id == Data::Stickers::RecentSetId) {
 		++i;
-		if (result.empty() || result.back().setId != Data::Stickers::FavedSetId) {
+		if (_mode == Mode::Full || result.empty()) {
 			result.emplace_back(Data::Stickers::RecentSetId);
 		}
 	}
@@ -4195,8 +4243,8 @@ bool StickersListWidget::setHasTitle(const Set &set) const {
 		|| set.id == SearchEmojiSectionSetId()) {
 		return false;
 	} else if (set.id == Data::Stickers::RecentSetId) {
-		return !_mySets.empty()
-			&& (_isMasks || (_mySets[0].id == Data::Stickers::FavedSetId));
+		return _mode == Mode::Full || (!_mySets.empty()
+			&& (_isMasks || (_mySets[0].id == Data::Stickers::FavedSetId)));
 	}
 	return true;
 }
@@ -4207,6 +4255,31 @@ bool StickersListWidget::stickerHasDeleteButton(const Set &set, int index) const
 		return _custom[index];
 	}
 	return (set.id == Data::Stickers::FavedSetId);
+}
+
+QString StickersListWidget::tooltipText() const {
+	const auto over = std::get_if<OverSticker>(&_selected);
+	const auto &sets = shownSets();
+	if (!over || over->section < 0 || over->section >= sets.size()) {
+		return {};
+	}
+	const auto &set = sets[over->section];
+	if ((set.id != Data::Stickers::PopularSetId
+			&& set.id != Data::Stickers::RecentSetId)
+		|| over->index < 0 || over->index >= set.stickers.size()) {
+		return {};
+	}
+	const auto document = set.stickers[over->index].document;
+	const auto &usage = document->owner().stickers().stickerUsage();
+	return tr::lng_sticker_usage(tr::now, lt_count, usage.count(document));
+}
+
+QPoint StickersListWidget::tooltipPos() const {
+	return _lastMousePosition;
+}
+
+bool StickersListWidget::tooltipWindowActive() const {
+	return Ui::AppInFocus() && Ui::InFocusChain(window());
 }
 
 void StickersListWidget::setSelected(OverState newSelected) {
@@ -4248,6 +4321,10 @@ void StickersListWidget::setSelected(OverState newSelected) {
 		updateSelected();
 		_selected = newSelected;
 		updateSelected();
+
+		if (_mode == Mode::Full) {
+			Ui::Tooltip::Show(1000, this);
+		}
 
 		if (_previewShown && _pressed != _selected) {
 			if (const auto sticker = std::get_if<OverSticker>(&_selected)) {

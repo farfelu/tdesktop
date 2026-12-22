@@ -525,6 +525,8 @@ stickersAddPanelSkip: 8px;
 
 stickersEmojiPickerSelectedBg: windowBgActive;
 
+stickersPopular: icon {{ "settings/stickers_trending-24x24", emojiIconFg }};
+stickersPopularActive: icon {{ "settings/stickers_trending-24x24", emojiSubIconFgActive }};
 emojiStatusDefault: icon {{ "emoji/stickers_premium", emojiIconFg }};
 
 filtersRemove: IconButton(stickersRemove) {

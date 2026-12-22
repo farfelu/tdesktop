@@ -55,3 +55,20 @@ settings and cache in its own `tdata` folder. Sign in separately. The
 installed client keeps its own profile. If the Release folder already
 contains a local `tdata`, the script preserves that layout. Keep your
 profile safe when cleaning or moving build outputs.
+
+## Popular and recent stickers
+
+The chat sticker picker starts with Favorites, then Popular and Recently
+used. Popular appears when a sticker reaches 11 sends in this client. It
+shows up to 40 stickers by send count, with the most recent send breaking
+ties. Recently used shows up to 40 other stickers, newest first. Favorites
+are excluded from both sections. Hover over a sticker in either section
+to see its local count.
+
+The first list can include existing Telegram recents with a count of zero.
+This client counts sends when you initiate them, even if delivery later
+fails. It saves the history separately for each account in the local
+profile. Right-click a sticker and select **Remove from Popular** or
+**Remove from Recent** to forget its local count and position. Sending it
+again starts at one. Telegram's regular cloud history and its clear action
+in Settings remain separate from this local history.

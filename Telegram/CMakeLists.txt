@@ -814,6 +814,7 @@ PRIVATE
     data/stickers/data_stickers_set.h
     data/stickers/data_stickers_settings.cpp
     data/stickers/data_stickers_settings.h
+    data/stickers/data_sticker_usage.h
     data/stickers/data_stickers.cpp
     data/stickers/data_stickers.h
     data/data_abstract_sparse_ids.h

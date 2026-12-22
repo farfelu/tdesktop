@@ -7,6 +7,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 */
 #pragma once
 
+#include "data/stickers/data_sticker_usage.h"
 #include "data/stickers/data_stickers_set.h"
 #include "mtproto/sender.h"
 #include "settings.h"
@@ -56,6 +57,7 @@ public:
 
 	// For stickers panel, should not appear in Sets.
 	static constexpr auto RecentSetId = 0xFFFFFFFFFFFFFFFEULL;
+	static constexpr auto PopularSetId = 0xFFFFFFFFFFFFFFF7ULL;
 	static constexpr auto NoneSetId = 0xFFFFFFFFFFFFFFFDULL;
 	static constexpr auto FeaturedSetId = 0xFFFFFFFFFFFFFFFBULL;
 
@@ -90,6 +92,8 @@ public:
 	[[nodiscard]] rpl::producer<uint64> emojiSetInstalled() const;
 
 	void incrementSticker(not_null<DocumentData*> document);
+	[[nodiscard]] const StickerUsage &stickerUsage();
+	void forgetSticker(not_null<DocumentData*> document);
 
 	[[nodiscard]] bool updateNeeded(crl::time now) const {
 		return updateNeeded(_lastUpdate, now);
@@ -284,6 +288,8 @@ public:
 	[[nodiscard]] RecentStickerPack &getRecentPack() const;
 
 private:
+	void loadStickerUsage();
+	void saveStickerUsage();
 	[[nodiscard]] bool updateNeeded(crl::time last, crl::time now) const {
 		constexpr auto kUpdateTimeout = crl::time(3600'000);
 		return (last == 0) || (now >= last + kUpdateTimeout);
@@ -339,6 +345,8 @@ private:
 	crl::time _lastRecentAttachedUpdate = 0;
 	rpl::variable<int> _featuredSetsUnreadCount = 0;
 	StickersSets _sets;
+	StickerUsage _usage;
+	bool _usageLoaded = false;
 	StickersSetsOrder _setsOrder;
 	StickersSetsOrder _maskSetsOrder;
 	StickersSetsOrder _emojiSetsOrder;

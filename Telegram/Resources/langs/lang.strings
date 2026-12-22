@@ -3399,6 +3399,10 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 "lng_emoji_reset_recent_button" = "Reset";
 
 "lng_recent_stickers" = "Recently used";
+"lng_popular_stickers" = "Popular";
+"lng_popular_stickers_remove" = "Remove from Popular";
+"lng_sticker_usage#one" = "Used {count} time on this device";
+"lng_sticker_usage#other" = "Used {count} times on this device";
 "lng_faved_stickers_add" = "Add to Favorites";
 "lng_faved_stickers_remove" = "Remove from Favorites";
 "lng_recent_stickers_remove" = "Remove from Recent";

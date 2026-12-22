@@ -496,9 +496,7 @@ void StickersListFooter::validateSelectedIcon(
 		&& (emojiSection != EmojiSection::Recent);
 	const auto allEmojiSetId = AllEmojiSectionSetId();
 	for (auto i = 0, l = int(_icons.size()); i != l; ++i) {
-		if (_icons[i].setId == setId
-			|| (_icons[i].setId == Data::Stickers::FavedSetId
-				&& setId == Data::Stickers::RecentSetId)) {
+		if (_icons[i].setId == setId) {
 			newSelected = i;
 			break;
 		} else if (_icons[i].setId == Data::Stickers::FavedSetId
@@ -1515,6 +1513,12 @@ void StickersListFooter::paintSetIconToCache(
 					return sectionIcon(*section, selected);
 				} else if (icon.setId == Data::Stickers::CollectibleSetId) {
 					return &st().icons.collectibles;
+				} else if (icon.setId == Data::Stickers::PopularSetId) {
+					return selected
+						? &st::stickersPopularActive
+						: &st::stickersPopular;
+				} else if (icon.setId == Data::Stickers::FavedSetId) {
+					return &st().icons.menuFave;
 				}
 				return sectionIcon(Section::Recent, selected);
 			}());

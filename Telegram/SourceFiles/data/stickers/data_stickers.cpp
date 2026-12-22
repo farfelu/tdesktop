@@ -13,6 +13,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "boxes/abstract_box.h" // Ui::show().
 #include "boxes/premium_limits_box.h"
 #include "chat_helpers/compose/compose_show.h"
+#include "core/version.h"
 #include "data/stickers/data_stickers_settings.h"
 #include "data/data_document.h"
 #include "data/data_premium_limits.h"
@@ -26,6 +27,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "main/main_session.h"
 #include "mtproto/mtproto_config.h"
 #include "settings/sections/settings_premium.h"
+#include "storage/serialize_document.h"
 #include "storage/storage_account.h"
 #include "ui/boxes/confirm_box.h"
 #include "ui/image/image_location_factory.h"
@@ -35,11 +37,15 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 
 #include "styles/style_chat_helpers.h"
 
+#include <QtCore/QDataStream>
+#include <QtCore/QIODevice>
+
 namespace Data {
 namespace {
 
 constexpr auto kPremiumToastDuration = 5 * crl::time(1000);
 constexpr auto kSlice = 65536;
+constexpr auto kStickerUsage = "sticker_usage_v1"_cs;
 
 using SetFlag = StickersSetFlag;
 
@@ -311,8 +317,105 @@ rpl::producer<uint64> Stickers::emojiSetInstalled() const {
 	return _emojiSetInstalled.events();
 }
 
+const StickerUsage &Stickers::stickerUsage() {
+	loadStickerUsage();
+	return _usage;
+}
+
+void Stickers::loadStickerUsage() {
+	if (_usageLoaded) {
+		return;
+	}
+	const auto bytes = session().local().readPref<QByteArray>(kStickerUsage);
+	if (bytes.isEmpty()) {
+		const auto seed = [&](uint64 id) {
+			const auto i = _sets.find(id);
+			if (i != _sets.end()) {
+				for (const auto document : i->second->stickers) {
+					if (!ranges::contains(
+							_usage.entries,
+							document,
+							&StickerUsage::Entry::document)) {
+						_usage.entries.push_back({ document });
+					}
+				}
+			}
+		};
+		seed(CloudRecentSetId);
+		seed(CustomSetId);
+		if (!_usage.entries.empty()) {
+			saveStickerUsage();
+		}
+		return;
+	}
+	_usageLoaded = true;
+	auto stream = QDataStream(bytes);
+	stream.setVersion(QDataStream::Qt_5_1);
+	auto version = qint32();
+	stream >> version;
+	while (!stream.atEnd() && stream.status() == QDataStream::Ok) {
+		auto id = quint64(), setId = quint64(), accessHash = quint64();
+		auto count = qint32();
+		auto data = QByteArray();
+		stream >> id >> count >> setId >> accessHash >> data;
+		if (stream.status() != QDataStream::Ok || !id || count < 0) {
+			break;
+		}
+		auto document = owner().document(id).get();
+		if (!document->sticker() || !document->sticker()->set) {
+			auto input = QDataStream(data);
+			input.setVersion(QDataStream::Qt_5_1);
+			document = Serialize::Document::readStickerFromStream(
+				&session(),
+				version,
+				input,
+				{ setId, accessHash, QString() });
+		}
+		if (document && document->sticker() && document->id == id) {
+			_usage.entries.push_back({ document, count });
+		}
+	}
+}
+
+void Stickers::saveStickerUsage() {
+	_usageLoaded = true;
+	auto bytes = QByteArray();
+	auto stream = QDataStream(&bytes, QIODevice::WriteOnly);
+	stream.setVersion(QDataStream::Qt_5_1);
+	stream << qint32(AppVersion);
+	for (const auto &[document, count] : _usage.entries) {
+		if (const auto sticker = document->sticker()) {
+			auto data = QByteArray();
+			auto output = QDataStream(&data, QIODevice::WriteOnly);
+			output.setVersion(QDataStream::Qt_5_1);
+			Serialize::Document::writeToStream(output, document);
+			stream << quint64(document->id) << qint32(count)
+				<< quint64(sticker->set.id) << quint64(sticker->set.accessHash)
+				<< data;
+		}
+	}
+	session().local().writePref<QByteArray>(kStickerUsage, std::move(bytes));
+}
+
+void Stickers::forgetSticker(not_null<DocumentData*> document) {
+	loadStickerUsage();
+	_usage.remove(document);
+	saveStickerUsage();
+	notifyRecentUpdated(StickersType::Stickers);
+}
+
 void Stickers::incrementSticker(not_null<DocumentData*> document) {
-	if (!document->sticker() || !document->sticker()->set) {
+	const auto sticker = document->sticker();
+	if (!sticker) {
+		return;
+	}
+	if (sticker->setType == StickersType::Stickers) {
+		loadStickerUsage();
+		_usage.increment(document);
+		saveStickerUsage();
+	}
+	if (!sticker->set) {
+		notifyRecentUpdated(StickersType::Stickers);
 		return;
 	}
 
@@ -636,6 +739,15 @@ void Stickers::deleteLocally(StickersType type, uint64 setId) {
 		return belongs(item.first);
 	})) {
 		session().saveSettings();
+	}
+	if (type == StickersType::Stickers) {
+		loadStickerUsage();
+		const auto removed = std::erase_if(_usage.entries, [&](const auto &entry) {
+			return belongs(entry.document);
+		});
+		if (removed) {
+			saveStickerUsage();
+		}
 	}
 	prune(CustomSetId);
 	const auto recent = prune(
