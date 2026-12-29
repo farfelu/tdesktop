@@ -17,6 +17,7 @@ installation paths, see [Updating your Windows x64 build](custom-windows.md).
 | `e6ca3c2c3d` | Complete statistics feature, including cache and scope filters |
 | `v7.6.0` at `9c7a5c6e2981217889822d18931b10a25316fadd` | Official stable release, version 7006000 |
 | `a29db9b2f55a6fb536f55454e9b71eec311628a8` | Integrated 7.6.0 source with both merge conflicts resolved |
+| `60034fee85` | Colorful fallback for muted profile photos and top-ten sticker grids |
 
 The custom commits are local. A fresh clone from Telegram contains only the
 official side of the history. To export the integrated source changes from
@@ -24,14 +25,14 @@ this checkout, run the following at its root. Git writes the patch directly
 so PowerShell cannot change its encoding.
 
 ```powershell
-git diff --binary --full-index --output=custom-7.6.0.patch v7.6.0 a29db9b2f5
+git diff --binary --full-index --output=custom-7.6.0.patch v7.6.0 60034fee85 -- . ':(exclude)docs/custom-changes.md'
 ```
 
 Keep a copy of the patch outside the checkout alongside this document.
 It contains the complete 26-file implementation delta, including the updater
 and its guide. It excludes ignored credentials, account data, dependencies
 and build products. Applying it to a clean 7.6.0 index produced Git tree
-`1d295c3db0723689704e6dd44ecc5f7953c23916`, identical to the merge.
+`a0ccb4af58d80ddfebfc89b8f7eddbe13cd862b6`, matching the updated code.
 
 To replay it in a separate clean checkout, copy the patch into the parent
 directory first. Use a new directory beside the build caches.
@@ -96,13 +97,13 @@ request also marks the report partial.
 | --- | --- |
 | Volume | Total counted messages, sent by you, and total minus sent. Account scope also counts chats with at least one message. |
 | Longest conversation | Calendar days from the first through the last message, inclusive. A conversation on one date spans one day. |
-| Rankings | Up to five positive entries for longest chats, busiest chats, chats by sent count, busiest dates and sticker usage. A chat report ranks senders. |
+| Rankings | Up to five positive entries for longest chats, busiest chats, chats by sent count and busiest dates. A chat report ranks senders. |
 | Activity | Local calendar date and hour at the time of each message. Active days have at least one message. The hourly peak uses the first hour tied for the maximum. |
 | Records | Longest uninterrupted run of active dates, longest run with both directions on each date, rounded messages per active day and peak hour. Account streaks combine all included chats. |
 | Conversation starts | In a chat, count the first message and the first after each gap of at least eight hours, credited to the later sender. |
 | Median reply time | Elapsed seconds between consecutive messages from different senders less than eight hours apart. Credit the later sender and display the median in minutes with one decimal. This measures turn-taking, regardless of explicit reply links. |
 | Media | Photos, videos, GIFs, voice messages, whole minutes of voice duration, other files, stickers, forwards and edits. Forward and edit flags may overlap media totals. |
-| Sticker rankings | Group by Telegram sticker document ID. Rank all sends and your sends separately. Include available thumbnails. This uses scanned history independently of the picker's local counters. |
+| Sticker rankings | Group by Telegram sticker document ID. Rank all sends and your sends separately. Each grid shows up to ten stickers, five per row in descending order, with the count below each thumbnail. Use the sticker emoji or document ID while the preview is unavailable. This uses scanned history independently of the picker's local counters. |
 
 ### Dashboard and export
 
@@ -120,10 +121,13 @@ preceding months, or a custom inclusive range. Selecting a year drills into
 months. Selecting a month or week drills into days.
 
 Sample the circular part of each available profile thumbnail on a 32 by 32
-grid. Accumulate saturation-weighted RGB values into 16 hue buckets and
-one neutral bucket. Use the strongest bucket's mean color with HSL
-lightness clamped to 100–160 on Qt's 0–255 scale. Use Telegram's name
-color until an image is available. Request missing thumbnails only for
+grid. Skip samples whose RGB channel spread is below 32. Weight the
+remaining samples by that spread across 16 hue buckets. Use the strongest
+bucket's mean color with HSL saturation at least 145 and lightness clamped
+to 100–160 on Qt's 0–255 scale. With fewer than 51 colorful samples, derive
+a stable hue from the serialized peer ID multiplied by 137 modulo 360,
+with saturation 170 and lightness 130. Only the resulting color is exported.
+Use Telegram's name color until an image is available. Request missing thumbnails only for
 visible series. Update bars, legend and hover indicators together.
 
 **Export as HTML** writes a standalone UTF-8 file with embedded data,
