@@ -1,0 +1,342 @@
+# Custom Telegram Desktop for Windows
+
+This document describes the local `codex/custom` fork at the Telegram Desktop
+[7.6.0 release](https://github.com/telegramdesktop/tdesktop/releases/tag/v7.6.0).
+It covers the Windows updater, local sticker ranking, conversation statistics
+and the integration work needed to carry them forward. For everyday use and
+installation paths, see [Updating your Windows x64 build](custom-windows.md).
+
+## Reproduce the source
+
+| Revision | Purpose |
+| --- | --- |
+| `v7.5.4` | Previous upstream baseline |
+| `e89c04bee2` | Windows x64 updater and toolchain setup |
+| `798c161400` | Local sticker history, sorting and picker UI |
+| `8ab08726e2` | Deployment, backup and release reminders |
+| `e6ca3c2c3d` | Complete statistics feature, including cache and scope filters |
+| `v7.6.0` at `9c7a5c6e2981217889822d18931b10a25316fadd` | Official stable release, version 7006000 |
+| `a29db9b2f55a6fb536f55454e9b71eec311628a8` | Integrated 7.6.0 source with both merge conflicts resolved |
+
+The custom commits are local. A fresh clone from Telegram contains only the
+official side of the history. To export the integrated source changes from
+this checkout, run the following at its root. Git writes the patch directly
+so PowerShell cannot change its encoding.
+
+```powershell
+git diff --binary --full-index --output=custom-7.6.0.patch v7.6.0 a29db9b2f5
+```
+
+Keep a copy of the patch outside the checkout alongside this document.
+It contains the complete 26-file implementation delta, including the updater
+and its guide. It excludes ignored credentials, account data, dependencies
+and build products. Applying it to a clean 7.6.0 index produced Git tree
+`1d295c3db0723689704e6dd44ecc5f7953c23916`, identical to the merge.
+
+To replay it in a separate clean checkout, copy the patch into the parent
+directory first. Use a new directory beside the build caches.
+
+```powershell
+git clone --branch v7.6.0 https://github.com/telegramdesktop/tdesktop.git tdesktop-replay
+Set-Location tdesktop-replay
+git switch -c codex/custom
+git rev-parse HEAD
+git apply --check ../custom-7.6.0.patch
+git apply --index ../custom-7.6.0.patch
+git diff --cached --check
+git diff --cached --stat
+git write-tree
+git submodule sync --recursive
+git submodule update --init --recursive
+```
+
+Check the official commit against the table before applying and compare
+`git write-tree` with the tree above after applying. Review and
+commit the staged changes before using the updater's merge mode. A patch
+replay reproduces file contents. To preserve the original commit history
+as well, retain the original local branch or a Git bundle of it.
+
+## Conversation statistics
+
+### Entry points and scope
+
+Open **Settings → Advanced → Account conversation statistics**, or choose
+**Show conversation statistics** from an eligible chat's menu. Each opens
+an independent Telegram window with standard minimize, maximize, resize
+and close controls. A scan continues when the window loses focus or is
+minimized. Closing the window cancels its requests. Locking Telegram or
+ending the account session closes the view.
+
+| Conversation | Account scan | Individual scan |
+| --- | --- | --- |
+| Private conversation, bot or Saved Messages | Included | Available |
+| Basic group, supergroup or forum | Included if text sending is allowed | Available |
+| Read-only group or broadcast channel, including a broadcast you administer | Excluded | Available if eligible |
+| Archived chat | Excluded | Available if eligible |
+| Protected chat, Replies, verification codes or migrated source chat | Excluded | No separate report |
+
+The account scan requests main-folder dialogs with folder ID 0 on every
+page. It checks the returned folder again, deduplicates peers and retains
+pinned chats from the first page. It uses Telegram's current
+`Data::CanSendTexts(peer, false)` for groups, allowing forums with topics.
+It does not check every topic separately. These filters run before any
+history or cache lookup. A later scan picks up archive and permission
+changes. A topic menu has no separate report.
+
+The scanner reads available server history in pages of 100, newest first.
+For a migrated group it follows the predecessor when allowed. Count normal
+messages, omit service events and messages marked as protected, and count
+Saved Messages as outgoing. Unavailable or deleted history cannot be
+reconstructed. **Stop and show results** displays partial results. A failed
+request also marks the report partial.
+
+### Metric definitions
+
+| Metric | Definition |
+| --- | --- |
+| Volume | Total counted messages, sent by you, and total minus sent. Account scope also counts chats with at least one message. |
+| Longest conversation | Calendar days from the first through the last message, inclusive. A conversation on one date spans one day. |
+| Rankings | Up to five positive entries for longest chats, busiest chats, chats by sent count, busiest dates and sticker usage. A chat report ranks senders. |
+| Activity | Local calendar date and hour at the time of each message. Active days have at least one message. The hourly peak uses the first hour tied for the maximum. |
+| Records | Longest uninterrupted run of active dates, longest run with both directions on each date, rounded messages per active day and peak hour. Account streaks combine all included chats. |
+| Conversation starts | In a chat, count the first message and the first after each gap of at least eight hours, credited to the later sender. |
+| Median reply time | Elapsed seconds between consecutive messages from different senders less than eight hours apart. Credit the later sender and display the median in minutes with one decimal. This measures turn-taking, regardless of explicit reply links. |
+| Media | Photos, videos, GIFs, voice messages, whole minutes of voice duration, other files, stickers, forwards and edits. Forward and edit flags may overlap media totals. |
+| Sticker rankings | Group by Telegram sticker document ID. Rank all sends and your sends separately. Include available thumbnails. This uses scanned history independently of the picker's local counters. |
+
+### Dashboard and export
+
+The interactive report has overview, activity, people, media, stickers and
+records sections. The account chart groups by chat and defaults to private
+conversations and outgoing messages when available. The chat chart groups
+by sender. Controls select direction, chat type, a series, dates, period
+and top 5, 10 or 20. Remaining series form **Other**. Percentage mode
+normalizes each bar. Filters change the chart, leaving report-wide metrics
+and export scope intact.
+
+Years and months use calendar boundaries. Weeks start on Monday. Date
+options cover all time, this year, last year, the current month and eleven
+preceding months, or a custom inclusive range. Selecting a year drills into
+months. Selecting a month or week drills into days.
+
+Sample the circular part of each available profile thumbnail on a 32 by 32
+grid. Accumulate saturation-weighted RGB values into 16 hue buckets and
+one neutral bucket. Use the strongest bucket's mean color with HSL
+lightness clamped to 100–160 on Qt's 0–255 scale. Use Telegram's name
+color until an image is available. Request missing thumbnails only for
+visible series. Update bars, legend and hover indicators together.
+
+**Export as HTML** writes a standalone UTF-8 file with embedded data,
+styles, JavaScript and available sticker thumbnails. It retains sampled
+colors without embedding profile photos. The interactive view uses the
+embedded webview when available and falls back to a text browser with
+summary tables. The file contains names and daily counts for every series
+in the report, including hidden ones. Treat it as private. It contains
+no message bodies. Exported files remain on disk independently of the
+Telegram cache.
+
+### Persistent cache
+
+- Use the session's encrypted cache, keyed by serialized peer and scope.
+  Account summaries group by chat and chat summaries group by sender.
+  The two scopes cannot share a summary.
+- Version 1 uses compressed Qt 5.15 data streams with the system time zone,
+  latest message ID, server count, sender and time at the boundary, daily
+  totals, hourly counts, reply histograms, starts, media counters and
+  sticker metadata. Reject invalid or incompatible entries.
+- Save each successfully completed history with a positive checkpoint
+  and a compressed entry no larger than 10 MiB. Cache eviction can force a
+  rescan. Closing halfway through a chat retains earlier completed chats.
+  No page checkpoint is saved for the interrupted chat.
+- On reopening, refresh the dialog list. If the newest message matches
+  a cached account summary, merge the summary without a history request.
+  Otherwise page backwards to the saved ID and merge only newer messages.
+  Individual reports check the latest history page even on a cache hit.
+- Rebuild that chat if the checkpoint disappears or an exact available
+  server count disagrees with the old count plus the new messages. Join
+  sender timing across the checkpoint to avoid a spurious start.
+- Session notifications invalidate summaries for observed edits, deletions,
+  cleared histories and lost access. Some older edits or deletions may
+  escape detection, particularly while offline. Use **⋮ → Rebuild
+  statistics from history** beside the action button to bypass cached
+  counts for the current scope.
+
+## Local sticker picker
+
+The standard sticker picker places Favorites, Popular and Recently used
+before regular packs, omitting empty sections. The picker footer navigates
+to these sections. Masks and custom emoji retain their own paths.
+
+- Count a standard sticker once when sending is initiated in this client,
+  even if delivery later fails. Key by document and move it to the front
+  on every send. Seed missing history from cloud recents and the custom
+  set, deduplicated with zero counts.
+- Popular begins at 11 sends. Show at most 40 entries, descending by
+  count and then most recent use. Show at most 40 other eligible entries
+  in Recently used, newest first. Exclude favorites and apply Telegram's
+  premium visibility rule. A document appears in only one section.
+- Hover to see the local count. **Remove from Popular** and **Remove from
+  Recent** forget the document locally. Sending it again starts at one.
+  Permanent pack cleanup prunes matching usage entries. Keep Telegram's
+  own cloud history, pack removal and undo controls independent.
+- Store the per-account preference `sticker_usage_v1` with QDataStream
+  Qt 5.1. Write the application version, then document ID, count, set ID,
+  access hash and serialized document for each sticker. Do not mix this
+  preference with the statistics cache.
+
+## Windows update and deployment
+
+The [operations guide](custom-windows.md) lists commands, profile locations
+and credential setup. The following rules define the custom behavior.
+
+1. `update.py` selects official numeric `vX.Y.Z` tags in descending numeric
+   order. Read `Telegram/build/version` at each candidate, require both
+   alpha and beta fields to be zero, and match the version to the tag.
+   Check mode reports the selection. Merge mode requires `codex/custom`,
+   no pending tracked changes and no unfinished merge. It merges the
+   selected commit and synchronizes submodules. Build-only skips the merge.
+2. Use x64 MSVC 14.44, SDK 10.0.26100.0, Ninja Multi-Config, Python 3.10,
+   project dependency preparation and the win64 target. The MSBuild props
+   file maps v143 projects under VS 18 to the installed v145 toolset while
+   preserving the selected compiler version. Keep LTO, crash reporting
+   and the official auto-updater disabled for this build.
+3. Environment credentials override ignored `telegram.local.json`.
+   Test credentials are allowed for development. Deployment requires
+   personal credentials. Never include a profile, credentials, build logs
+   or compiled binaries in the source patch.
+4. Running `update.bat` without arguments requests a Release deployment.
+   Stage the executable, modules excluding PDB files, and launcher under
+   `D:\Programs\Telegram`. Refuse an unmanaged existing installation.
+   Ask only that installation to quit, back up replaced program files
+   under `previous`, and restore replaced files if a replacement fails.
+   Preserve `TelegramForcePortable` and launch after success. The program
+   backup does not cover the user profile.
+5. The in-app reminder runs when the official updater is disabled and
+   `update.bat` exists beside the executable. Check GitHub release metadata
+   after 30 seconds and every eight hours. Reject drafts, prereleases,
+   malformed versions and mismatched version files. Retry connection
+   failures or an unavailable or locked window after 15 minutes. Store
+   the last advertised version in `custom_release_shown` to avoid repeat
+   notices. The reminder never installs software.
+
+## Source map
+
+Paths below are relative to the repository root or to
+[`Telegram/SourceFiles`](../Telegram/SourceFiles/).
+
+| Concern | Files and integration points |
+| --- | --- |
+| Statistics access | `settings/sections/settings_advanced.cpp` in `BuildExportSection` and `window/window_peer_menu.cpp` in `Filler::addExportChat` |
+| Scan, UI, aggregation and export | [info_conversation_statistics.cpp](../Telegram/SourceFiles/info/statistics/info_conversation_statistics.cpp), its header and `info/info.style` |
+| Report resources | [statistics.js](../Telegram/Resources/export_html/statistics.js), [statistics.css](../Telegram/Resources/export_html/statistics.css) and `Telegram/Resources/qrc/telegram/export.qrc` |
+| Cache identity and invalidation | `data/data_conversation_cache.h` and `data/data_session.cpp` |
+| Sticker accounting | `data/stickers/data_sticker_usage.h`, `data/stickers/data_stickers.cpp` and its header |
+| Picker | `chat_helpers/stickers_list_widget.cpp` and its header, `chat_helpers/stickers_list_footer.cpp`, `chat_helpers/chat_helpers.style` |
+| Release notification | `core/application.cpp` in `Application::run`, `core/update_reminder.cpp` and its header |
+| Shared registration | `Telegram/CMakeLists.txt` and `Telegram/Resources/langs/lang.strings` |
+| Windows automation | [update.py](../update.py), `update.bat`, `tools/msvc-14.44.props` and [custom-windows.md](custom-windows.md) |
+
+## Release integration and checks
+
+The 7.6.0 merge changed nine submodule pins. Keep the tag's submodules
+together. Two source conflicts required manual resolution.
+
+- In `core/application.cpp`, keep the upstream include ordering and add
+  the reminder header once beside the update checker. Start the reminder
+  once after saved window restoration starts.
+- In `data/stickers/data_stickers.h`, retain both the custom `_usage` and
+  `_usageLoaded` members and upstream's `_removalUndo` map.
+
+The 7.5.4 Windows cache used `tg_owt` at `b0f60203`. Telegram 7.6.0's
+`tgcalls` uses `DesktopCaptureOptions::set_stop_on_display_change`. Use the
+`tg_owt` revision `6ead2b16525ec47a88c5fabce5169c5267577df7` specified by
+`Telegram/build/prepare/prepare.py` and rebuild the matching library.
+The 7.6.0 patches repository is pinned to
+`0d3c64f3fc7703e7f54379b178bf8568ba6dda77`. For a fresh build, the
+preparation stage in the updater handles the dependency set.
+
+From the checkout root on Windows, the following performs a Debug build
+of the current source without merging or deploying. It may rebuild stale
+dependencies in the shared Windows cache. Use a configured development
+environment as described in the operations guide.
+
+```powershell
+python .agents/skills/process-inbox/scripts/workspace.py build-wait
+py -3.10 update.py --build-only --debug
+```
+
+For an already prepared, configured checkout in the x64 developer prompt,
+use the shorter verification path below.
+
+```powershell
+python .agents/skills/process-inbox/scripts/workspace.py build-wait
+python .agents/shared/scripts/build.py
+```
+
+The expected result is `out/Debug/Telegram.exe`. To audit the merge, run
+these checks in the original repository. The two patch IDs matched at
+integration. This comparison checks the custom delta independently of
+line offsets. It does not check runtime behavior.
+
+```powershell
+git merge-base --is-ancestor v7.6.0 a29db9b2f5
+git diff --check v7.6.0 a29db9b2f5
+git diff -U0 v7.5.4 e6ca3c2c3d | git patch-id --stable
+git diff -U0 v7.6.0 a29db9b2f5 | git patch-id --stable
+node --check Telegram/Resources/export_html/statistics.js
+```
+
+### Windows 7.6.0 verification record
+
+The check used the existing x64 Ninja Multi-Config tree with MSVC
+14.44.35207, Windows SDK 10.0.26100.0 and Qt 6.12.1. The nine changed
+submodules matched the release. The existing Windows WebRTC checkout
+was updated to the pin above and its Debug library rebuilt incrementally.
+Other prebuilt libraries were reused. This verifies the development
+configuration, without certifying a fresh dependency build or production
+deployment.
+
+MSVC encountered C1090 while writing the shared compiler database. A
+fresh database and precompiled header got through most of the build.
+The final three files (`window_session_controller.cpp`, `mainwidget.cpp`
+and `apiwrap.cpp`) compiled with `/Z7 /Y-` in the build process only.
+This embeds their debug information in object files and skips precompiled
+headers. The expected D9025 warnings reported the switch from `/Zi` to
+`/Z7`. The final link succeeded without linker warnings.
+
+If the same C1090 recurs on remaining translation units in an otherwise
+configured Debug tree, retry in a fresh x64 developer PowerShell session.
+These options apply only to that shell. Close it after the retry. They
+are not checked into the CMake settings.
+
+```powershell
+$env:_CL_ = '/Z7 /Y-'
+python .agents/skills/process-inbox/scripts/workspace.py build-wait
+python .agents/shared/scripts/build.py
+```
+
+| Check | Observed result |
+| --- | --- |
+| Source replay | All 26 files applied to a temporary index based on v7.6.0. The resulting tree matched the integration commit. |
+| Debug executable | File version 7.6.0.0. An isolated copy with an empty portable profile reported 7.6 Stable and reached `launch_finished`. Both the legacy `-quit` command and the client exited with code zero. |
+| C++ fixtures | Stable release parsing, sticker thresholds, ordering, limits, removal, chat eligibility, date span, eight-hour boundary, median, cache round trip and version rejection passed. Peer and protocol inputs were simulated. |
+| Dashboard | Headless Chrome passed checks with synthetic data for calendar days, all four periods, drill-down, filters, person selection, tabs and matching profile colors in bars and legend. |
+| Updater | Check-only mode found 7.6.0. Synthetic tags and temporary files verified stable ordering, backup, rollback and profile preservation with process launch and shutdown mocked. |
+
+No signed-in history, live permissions, actual sticker sends, production
+deployment or Release build were exercised. The following checklist covers
+those interactive checks for a suitable test account.
+
+### Regression checklist for future upgrades
+
+| Exercise | Expected result |
+| --- | --- |
+| Mix a pinned private chat, writable forum, archived group, read-only group and broadcast | Account totals include only the private chat and forum. Archive or restrict a previously counted chat and reopen to check the cache cannot reintroduce it. |
+| Minimize, restore, then close partway through a large scan | Other windows remain usable. Minimize keeps scanning. Reopen reuses completed chats and retries the interrupted one. |
+| Add one message, reopen, then run a full rebuild | Both results agree, including the reply across the old checkpoint. Delete the checkpoint and verify that the affected chat recovers. |
+| Use two senders with two replies by the same sender after 60 and 120 seconds, followed by an eight-hour gap | The median for that sender is 1.5 minutes. Exactly eight hours starts a new conversation. |
+| Switch year, month, week and day, then change direction and isolate a series | Correct dates, counts and percentage bars. The legend and bars match when the avatar arrives. Missing photos retain fallback colors. |
+| Export, disconnect and open in a browser | Tabs, chart filters and available thumbnails work offline. Escaped names display literally. Hidden series can still be selected. |
+| Send a sticker 10 times, once more, favorite it, unfavorite it, forget it and send it again | Threshold at 11, no duplicates across sections, reset to one. Verify account isolation after restart and try Telegram's pack removal undo. |
+| Simulate newer stable, beta, draft and already seen releases | Only a verified newer stable release prompts, once. Check mode never deploys. |
+| Simulate a failed file replacement in an isolated installation | Existing program files recover, the profile remains intact and no client launches on failure. |
