@@ -1,5 +1,7 @@
 <RCC>
   <qresource prefix="/export">
+    <file alias="statistics.js">../../export_html/statistics.js</file>
+    <file alias="statistics.css">../../export_html/statistics.css</file>
     <file alias="css/style.css">../../export_html/css/style.css</file>
     <file alias="images/back.png">../../export_html/images/back.png</file>
     <file alias="images/back@2x.png">../../export_html/images/back@2x.png</file>

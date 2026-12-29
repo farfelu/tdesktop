@@ -1373,3 +1373,7 @@ peerQrEmojiStripSkip: 34px;
 peerQrEmojiStripSize: 26px;
 peerQrEmojiStripPadding: 9px;
 peerQrEmojiStripBottom: 18px;
+
+conversationStatsSize: size(720px, 740px);
+conversationStatsPadding: 16px;
+conversationStatsSticker: 46px;

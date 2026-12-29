@@ -28,6 +28,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "export/export_manager.h"
 #include "info/downloads/info_downloads_widget.h"
 #include "info/info_memento.h"
+#include "info/statistics/info_conversation_statistics.h"
 #include "lang/lang_keys.h"
 #include "main/main_account.h"
 #include "main/main_domain.h"
@@ -1307,6 +1308,14 @@ void BuildExportSection(SectionBuilder &builder) {
 	builder.addSkip();
 	builder.addDivider();
 	builder.addSkip();
+
+	builder.addButton({
+		.id = u"advanced/conversation_statistics"_q,
+		.title = tr::lng_conversation_stats_account(),
+		.icon = { &st::menuIconStats },
+		.onClick = [=] { Info::Statistics::ShowConversation(session); },
+		.keywords = { u"statistics"_q, u"messages"_q, u"stats"_q },
+	});
 
 	builder.addButton({
 		.id = u"advanced/export"_q,

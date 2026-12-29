@@ -1,0 +1,142 @@
+* { box-sizing: border-box }
+[hidden] { display: none !important }
+.dashboard { background: var(--bg); color: var(--fg); color-scheme: normal }
+.dashboard main {
+	max-width: 62em;
+	padding: 0 1.4em 1em;
+	font: 0.9rem/1.45 system-ui, sans-serif;
+	font-variant-numeric: tabular-nums;
+}
+.dashboard h1 { font-size: 1.45em; color: var(--fg); margin: 1em 0 .45em }
+.dashboard h2, .dashboard b { color: var(--accent); font-weight: 600 }
+.dashboard h2 { font-size: 1.12em; margin: 1.3em 0 .65em }
+.dashboard p { color: var(--muted); font-size: .92em; margin: .8em 0 }
+.dashboard table { border-collapse: collapse }
+.dashboard td { padding: .55em 0 }
+.dashboard td[bgcolor] { background: var(--accent); border-radius: .2em; padding: 0 }
+.dashboard td[align=right] { white-space: nowrap; padding-left: .7em }
+.dashboard tr:hover { background: var(--hover) }
+.dashboard nav {
+	display: flex;
+	gap: 1.3em;
+	overflow-x: auto;
+	position: sticky;
+	top: 0;
+	z-index: 1;
+	border-bottom: 1px solid var(--hover);
+	background: var(--bg);
+	scrollbar-width: thin;
+}
+button, input, select {
+	font: inherit;
+	color: inherit;
+	background: var(--hover);
+	border: none;
+	border-radius: .65em;
+	padding: .42em .72em;
+	cursor: pointer;
+	max-width: 100%;
+}
+button:hover, select:hover { color: var(--accent) }
+button:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px }
+button[aria-pressed=true] { color: var(--accent); font-weight: 600 }
+nav button {
+	background: transparent;
+	color: var(--muted);
+	padding: .8em 0;
+	font-weight: 600;
+	border-radius: 0;
+	border-bottom: .2em solid transparent;
+}
+nav button[aria-pressed=true] { border-color: var(--accent) }
+.controls, .legend, .detail, .pager, .row {
+	display: flex;
+	align-items: center;
+	gap: .5em;
+	flex-wrap: wrap;
+	margin: .65em 0;
+}
+.row { justify-content: space-between }
+.pager { margin: 0 0 0 auto; color: var(--muted); font-size: .9em }
+.pager button { font-size: 1.5em; padding: 0 .48em; color: var(--accent) }
+button:disabled { opacity: .35; cursor: default }
+.plot {
+	display: flex;
+	gap: .24em;
+	height: 15em;
+	padding: .8em 0 0;
+	background: repeating-linear-gradient(to top, var(--hover) 0 1px, transparent 1px 25%);
+	background-size: 100% calc(100% - 2em);
+	background-repeat: no-repeat;
+}
+.column {
+	flex: 1;
+	min-width: 0;
+	display: grid;
+	grid-template-rows: 1fr 2em;
+	text-align: center;
+}
+.column > :first-child {
+	display: flex;
+	flex-direction: column-reverse;
+	background: transparent;
+	border-radius: 0;
+	margin: 0 auto;
+	width: 90%;
+	max-width: 4.5em;
+	padding: 0;
+}
+.column button:hover { background: var(--hover) }
+.column i { display: block; background: var(--accent) }
+.column i:last-child { border-radius: .25em .25em 0 0 }
+.column span { font-size: .78em; padding-top: .45em; color: var(--muted); white-space: nowrap }
+.detail { color: var(--muted); min-height: 2em; font-size: .9em; gap: .45em 1em }
+.legend button { border-radius: 2em; font-size: .92em }
+.legend button[aria-pressed=true] { box-shadow: inset 0 0 0 .12em var(--accent) }
+.legend i, .detail i {
+	display: inline-block;
+	border-radius: 50%;
+	width: .85em;
+	height: .85em;
+	margin-inline-end: .38em;
+}
+.calendar {
+	display: grid;
+	grid-template-rows: repeat(7, 1fr);
+	grid-auto-flow: column;
+	grid-auto-columns: 1fr;
+	gap: .14em;
+}
+.calendar button { border-radius: .15em; aspect-ratio: 1; padding: 0; min-width: 0 }
+.hours { height: 10em }
+.hours span { width: 100%; font-size: .7em }
+@media(max-width: 36em) {
+	.dashboard main { padding: 0 .65em; font-size: .8rem }
+	.plot { gap: .08em }
+	.column:nth-child(even) span { visibility: hidden }
+	.hours .column:nth-child(even) span { visibility: visible }
+	.pager { margin-left: 0 }
+}
+
+.person { max-width: 11em; text-overflow: ellipsis }
+.dashboard .summary tbody {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(7.5em, 1fr));
+	gap: .5em;
+}
+.dashboard .summary tr {
+	display: flex;
+	flex-direction: column-reverse;
+	justify-content: flex-end;
+	padding: .75em .65em;
+	border-radius: .75em;
+	background: var(--hover);
+}
+.dashboard .summary td {
+	text-align: start;
+	padding: 0;
+	font-size: .88em;
+	color: var(--muted);
+}
+.dashboard .summary b { font-size: 1.55em; color: var(--fg) }
+.dashboard .summary tr:first-child b { color: var(--accent) }

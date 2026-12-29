@@ -84,6 +84,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "info/channel_statistics/earn/info_channel_earn_widget.h"
 #include "info/profile/info_profile_cover.h"
 #include "info/profile/info_profile_values.h"
+#include "info/statistics/info_conversation_statistics.h"
 #include "info/statistics/info_statistics_widget.h"
 #include "info/stories/info_stories_widget.h"
 #include "info/info_controller.h"
@@ -1107,6 +1108,14 @@ void Filler::addDirectMessages() {
 }
 
 void Filler::addExportChat() {
+	if (!_topic && Info::Statistics::CanShowConversation(_peer)) {
+		_addAction(
+			tr::lng_conversation_stats_show(tr::now),
+			[peer = _peer] {
+				Info::Statistics::ShowConversation(&peer->session(), peer);
+			},
+			&st::menuIconStats);
+	}
 	if (!_peer->canExportChatHistory(_topic)) {
 		return;
 	}

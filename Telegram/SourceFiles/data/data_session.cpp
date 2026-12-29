@@ -39,6 +39,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "data/data_chat.h"
 #include "data/data_chat_filters.h"
 #include "data/data_cloud_themes.h"
+#include "data/data_conversation_cache.h"
 #include "data/data_download_manager.h"
 #include "data/data_emoji_statuses.h"
 #include "data/data_file_origin.h"
@@ -108,6 +109,13 @@ namespace Test {
 
 namespace Data {
 namespace {
+
+void InvalidateConversation(not_null<Session*> session, PeerId id) {
+	const auto peer = session->peerLoaded(id);
+	const auto key = peer ? peer->migrateToOrMe()->id : id;
+	session->cache().remove(ConversationCacheKey(key, true));
+	session->cache().remove(ConversationCacheKey(key, false));
+}
 
 [[nodiscard]] bool AllowsPhotoResize(const QByteArray &type) {
 	static constexpr auto kExcluded = std::array<std::string_view, 10>{
@@ -2496,6 +2504,13 @@ rpl::producer<> Session::sessionDataAboutToBeCleared() const {
 
 void Session::notifyItemsAboutToBeDestroyed(
 		const std::vector<not_null<HistoryItem*>> &items) {
+	auto peers = base::flat_set<PeerId>();
+	for (const auto &item : items) {
+		const auto peer = item->history()->peer->id;
+		if (item->isRegular() && peers.emplace(peer).second) {
+			InvalidateConversation(this, peer);
+		}
+	}
 	schedulePhotoCacheClear(items);
 	_itemsAboutToBeDestroyed.fire_copy(items);
 }
@@ -2619,6 +2634,7 @@ rpl::producer<not_null<const History*>> Session::historyUnloaded() const {
 }
 
 void Session::notifyHistoryCleared(not_null<const History*> history) {
+	InvalidateConversation(this, history->peer->id);
 	_historyCleared.fire_copy(history);
 }
 
@@ -2627,6 +2643,7 @@ rpl::producer<not_null<const History*>> Session::historyCleared() const {
 }
 
 void Session::notifyHistoryAccessLost(not_null<History*> history) {
+	InvalidateConversation(this, history->peer->id);
 	_historyAccessLost.fire_copy(history);
 }
 
@@ -3172,6 +3189,9 @@ bool Session::updateExistingMessage(const MTPDmessage &data) {
 }
 
 void Session::updateEditedMessage(const MTPMessage &data) {
+	if (const auto peer = PeerFromMessage(data)) {
+		InvalidateConversation(this, peer);
+	}
 	const auto existing = data.match([](const MTPDmessageEmpty &)
 			-> HistoryItem* {
 		return nullptr;
@@ -3456,6 +3476,7 @@ void Session::processMessagesDeleted(
 		PeerId peerId,
 		const QVector<MTPint> &data) {
 	Tgw::ClearMessagesStorage(_session, peerId, data);
+	InvalidateConversation(this, peerId);
 	const auto list = messagesList(peerId);
 	const auto affected = historyLoaded(peerId);
 	if (!list && !affected) {

@@ -842,6 +842,7 @@ PRIVATE
     data/data_chat_participant_status.h
     data/data_changes.cpp
     data/data_changes.h
+    data/data_conversation_cache.h
     data/data_channel.cpp
     data/data_channel.h
     data/data_channel_admins.cpp
@@ -1641,6 +1642,8 @@ PRIVATE
     info/settings/info_settings_widget.h
     info/similar_peers/info_similar_peers_widget.cpp
     info/similar_peers/info_similar_peers_widget.h
+    info/statistics/info_conversation_statistics.cpp
+    info/statistics/info_conversation_statistics.h
     info/statistics/info_statistics_common.h
     info/statistics/info_statistics_export.cpp
     info/statistics/info_statistics_export.h
