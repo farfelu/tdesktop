@@ -57,6 +57,8 @@ namespace {
 
 constexpr auto kPageSize = 100;
 constexpr auto kRankLimit = 5;
+constexpr auto kStickerLimit = 10;
+constexpr auto kStickerColumns = 5;
 
 struct Counts {
 	int64 total = 0;
@@ -260,7 +262,7 @@ struct Summary {
 		: peer->name();
 }
 
-[[nodiscard]] QColor PhotoColor(const QImage &photo) {
+[[nodiscard]] QColor PhotoColor(const QImage &photo, PeerId id) {
 	struct Sample {
 		int weight = 0;
 		int red = 0;
@@ -269,7 +271,8 @@ struct Summary {
 	};
 	constexpr auto kGrid = 32;
 	constexpr auto kHues = 16;
-	auto samples = std::array<Sample, kHues + 1>();
+	auto samples = std::array<Sample, kHues>();
+	auto colorful = 0;
 	for (auto y = 0; y != kGrid; ++y) {
 		for (auto x = 0; x != kGrid; ++x) {
 			const auto dx = 2 * x + 1 - kGrid;
@@ -280,17 +283,25 @@ struct Summary {
 			const auto color = photo.pixelColor(
 				(2 * x + 1) * photo.width() / (2 * kGrid),
 				(2 * y + 1) * photo.height() / (2 * kGrid));
-			const auto saturation = color.hslSaturation();
-			const auto index = (saturation < 32)
-				? kHues
-				: color.hslHue() * kHues / 360;
-			const auto weight = 32 + saturation;
+			const auto weight = color.value() - std::min({
+				color.red(),
+				color.green(),
+				color.blue() });
+			if (weight < 32) {
+				continue;
+			}
+			++colorful;
+			const auto index = color.hslHue() * kHues / 360;
 			auto &sample = samples[index];
 			sample.weight += weight;
 			sample.red += weight * color.red();
 			sample.green += weight * color.green();
 			sample.blue += weight * color.blue();
 		}
+	}
+	if (colorful < kGrid * kGrid / 20) {
+		const auto hue = int(SerializePeerId(id) % 360 * 137 % 360);
+		return QColor::fromHsl(hue, 170, 130);
 	}
 	const auto &best = *std::ranges::max_element(samples, {}, &Sample::weight);
 	const auto color = QColor(
@@ -299,7 +310,7 @@ struct Summary {
 		best.blue / best.weight);
 	return QColor::fromHsl(
 		color.hslHue(),
-		color.hslSaturation(),
+		std::max(color.hslSaturation(), 145),
 		std::clamp(color.lightness(), 100, 160));
 }
 
@@ -323,14 +334,29 @@ struct Summary {
 	return u"<table width='100%' cellspacing='0'>"_q + rows + u"</table>"_q;
 }
 
-[[nodiscard]] QString Row(
-		const QString &label,
-		int64 value,
-		const QString &image = {}) {
+[[nodiscard]] QString Row(const QString &label, int64 value) {
 	return u"<tr><td valign='middle'>"_q
-		+ image + label.toHtmlEscaped()
+		+ label.toHtmlEscaped()
 		+ u"</td><td align='right' valign='middle'><b>"_q + Number(value)
 		+ u"</b></td></tr>"_q;
+}
+
+template <typename Range, typename Value>
+[[nodiscard]] auto TopEntries(Range &range, Value value, int limit) {
+	auto top = std::vector<typename Range::value_type*>();
+	for (auto &item : range) {
+		if (value(item) > 0) {
+			top.push_back(&item);
+		}
+	}
+	const auto count = std::min(int(top.size()), limit);
+	std::partial_sort(top.begin(), top.begin() + count, top.end(), [&](
+			const auto a,
+			const auto b) {
+		return value(*a) > value(*b);
+	});
+	top.resize(count);
+	return top;
 }
 
 template <typename Range, typename Value, typename Render>
@@ -340,24 +366,13 @@ template <typename Range, typename Value, typename Render>
 		Value value,
 		Render render,
 		const QString &subtitle = {}) {
-	auto top = std::vector<typename Range::value_type*>();
-	for (auto &item : range) {
-		if (value(item) > 0) {
-			top.push_back(&item);
-		}
-	}
+	const auto top = TopEntries(range, value, kRankLimit);
 	if (top.empty()) {
 		return {};
 	}
-	const auto count = std::min(int(top.size()), kRankLimit);
-	std::partial_sort(top.begin(), top.begin() + count, top.end(), [&](
-			const auto a,
-			const auto b) {
-		return value(*a) > value(*b);
-	});
 	auto rows = QString();
-	for (auto i = 0; i != count; ++i) {
-		rows += render(*top[i], value(*top[i]));
+	for (const auto item : top) {
+		rows += render(*item, value(*item));
 	}
 	return Heading(title)
 		+ (subtitle.isEmpty() ? QString() : Paragraph(subtitle))
@@ -446,7 +461,7 @@ private:
 	[[nodiscard]] QString dashboardData() const;
 	void save();
 
-	[[nodiscard]] QString stickerRow(
+	[[nodiscard]] QString stickerTile(
 		DocumentId id,
 		Sticker &sticker,
 		int64 value);
@@ -948,7 +963,7 @@ void Conversation::finish(bool partial) {
 		const auto peer = _session->data().peer(id);
 		const auto photo = peer->activeUserpicView().cloud;
 		if (photo && !photo->isNull()) {
-			_photoColors.emplace(int(_series.size()), PhotoColor(*photo));
+			_photoColors.emplace(int(_series.size()), PhotoColor(*photo, id));
 		}
 		_series.push_back(peer);
 	}
@@ -982,7 +997,7 @@ void Conversation::updatePhotos() {
 		if (photo->isNull()) {
 			return false;
 		}
-		const auto color = PhotoColor(*photo);
+		const auto color = PhotoColor(*photo, _series[index]->id);
 		_photoColors.emplace(index, color);
 		changes.insert(QString::number(index), color.name());
 		return true;
@@ -993,7 +1008,7 @@ void Conversation::updatePhotos() {
 	}
 }
 
-QString Conversation::stickerRow(
+QString Conversation::stickerTile(
 		DocumentId id,
 		Sticker &sticker,
 		int64 value) {
@@ -1017,13 +1032,16 @@ QString Conversation::stickerRow(
 		if (buffer.open(QIODevice::WriteOnly) && scaled.save(&buffer, "PNG")) {
 			image = u"<img src='data:image/png;base64,"_q
 				+ QString::fromLatin1(buffer.data().toBase64())
-				+ u"' alt=''> &nbsp;"_q;
+				+ u"' alt='"_q + sticker.emoji.toHtmlEscaped() + u"'>"_q;
 		}
 	}
-	const auto label = image.isEmpty()
-		? sticker.emoji + u" #"_q + QString::number(id)
-		: sticker.emoji;
-	return Row(label, value, image);
+	if (image.isEmpty()) {
+		image = sticker.emoji.isEmpty()
+			? u"#"_q + QString::number(id)
+			: sticker.emoji.toHtmlEscaped();
+	}
+	return u"<td width='20%' align='center' valign='bottom'><span>"_q
+		+ image + u"</span><br><b>"_q + Number(value) + u"</b></td>"_q;
 }
 
 QString Conversation::dashboardData() const {
@@ -1231,20 +1249,28 @@ void Conversation::render() {
 			+ Row(tr::lng_settings_forwards_privacy(tr::now), _forwarded)
 			+ Row(tr::lng_admin_log_filter_messages_edited(tr::now), _edited))
 		+ u"</div>"_q;
-	auto stickers = QString();
-	const auto sticker = [&](auto &entry, int64 value) {
-		return stickerRow(entry.first, entry.second, value);
+	const auto grid = [&](const QString &title, auto value) {
+		const auto top = TopEntries(_stickers, value, kStickerLimit);
+		if (top.empty()) {
+			return QString();
+		}
+		auto result = Heading(title)
+			+ u"<table class='sticker-grid' role='presentation' width='100%'>"_q;
+		for (auto i = 0; i < int(top.size()); ++i) {
+			if (!(i % kStickerColumns)) {
+				result += i ? u"</tr><tr>"_q : u"<tr>"_q;
+			}
+			const auto entry = top[i];
+			result += stickerTile(entry->first, entry->second, value(*entry));
+		}
+		return result + u"</tr></table>"_q;
 	};
-	stickers += Ranking(tr::lng_conversation_stats_stickers(tr::now),
-		_stickers,
-		[](const auto &entry) { return entry.second.counts.total; },
-		sticker);
-	stickers += Ranking(tr::lng_conversation_stats_favorites(tr::now),
-		_stickers,
-		[](const auto &entry) { return entry.second.counts.sent; },
-		sticker);
+	auto stickers = grid(tr::lng_conversation_stats_stickers(tr::now),
+		[](const auto &entry) { return entry.second.counts.total; });
+	stickers += grid(tr::lng_conversation_stats_favorites(tr::now),
+		[](const auto &entry) { return entry.second.counts.sent; });
 	if (stickers.isEmpty()) {
-		stickers = Table(Row(tr::lng_switch_stickers(tr::now), 0));
+		stickers = Paragraph(tr::lng_switch_stickers(tr::now) + u" · 0"_q);
 	}
 	body += u"<div id='stickers'>"_q + stickers + u"</div>"_q;
 	body += Paragraph(tr::lng_conversation_stats_scope(tr::now));
