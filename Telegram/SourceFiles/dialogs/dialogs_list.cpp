@@ -97,7 +97,7 @@ void List::adjustByDate(not_null<Row*> row) {
 	}
 	Expects(row->index() >= 0 && row->index() < _rows.size());
 
-	if (_frozen) {
+	if (_frozen && !row->folder()) {
 		const auto canAdjustWhileFrozen = _pendingAdjust.empty()
 			&& (row->entry()->fixedOnTopIndex()
 				|| row->entry()->isPinnedDialog(_filterId));

@@ -789,7 +789,7 @@ void InnerWidget::setNarrowRatio(float64 narrowRatio) {
 		};
 		recount(_communityViewable);
 	}
-	if (changed || !height()) {
+	if (changed || !height() || needCollapsedRowsRefresh()) {
 		refresh();
 	}
 }
@@ -3827,6 +3827,10 @@ void InnerWidget::handleChatListEntryRefreshes() {
 	}) | rpl::on_next([=](const Event &event) {
 		if (event.moved.from != event.moved.to) {
 			_listViews->moved();
+			if (needCollapsedRowsRefresh()) {
+				refreshWithCollapsedRows();
+				return;
+			}
 		}
 		const auto offset = dialogsOffset();
 		const auto from = offset + event.moved.from;
