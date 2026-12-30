@@ -19,6 +19,8 @@ installation paths, see [Updating your Windows x64 build](custom-windows.md).
 | `a29db9b2f55a6fb536f55454e9b71eec311628a8` | Integrated 7.6.0 source with both merge conflicts resolved |
 | `60034fee85` | Colorful fallback for muted profile photos and top-ten sticker grids |
 | `fb26fe3517` | Skip already merged releases and omit Release debug symbols |
+| `f5ee47fb7b` | Direct-message account scans, progress, language rankings and interactive reports |
+| `808d6af6f1` | Account statistics below Night Mode in the main menu |
 
 The custom commits are local. A fresh clone from Telegram contains only the
 official side of the history. To export the integrated source changes from
@@ -26,14 +28,14 @@ this checkout, run the following at its root. Git writes the patch directly
 so PowerShell cannot change its encoding.
 
 ```powershell
-git diff --binary --full-index --output=custom-7.6.0.patch v7.6.0 fb26fe3517 -- . ':(exclude)docs/custom-changes.md'
+git diff --binary --full-index --output=custom-7.6.0.patch v7.6.0 808d6af6f1 -- . ':(exclude)docs/custom-changes.md'
 ```
 
 Keep a copy of the patch outside the checkout alongside this document.
 It contains the complete 26-file implementation delta, including the updater
 and its guide. It excludes ignored credentials, account data, dependencies
 and build products. Applying it to a clean 7.6.0 index produced Git tree
-`ff451f39144cef2cba7010a80238882d45bc3fdf`, matching the updated code.
+`085aad5e1fea1c19add9f893762f3322073f533b`, matching the updated code.
 
 To replay it in a separate clean checkout, copy the patch into the parent
 directory first. Use a new directory beside the build caches.
@@ -62,7 +64,7 @@ as well, retain the original local branch or a Git bundle of it.
 
 ### Entry points and scope
 
-Open **Settings → Advanced → Account conversation statistics**, or choose
+Open **Main menu > Statistics** directly below **Night Mode**, or choose
 **Show conversation statistics** from an eligible chat's menu. Each opens
 an independent Telegram window with standard minimize, maximize, resize
 and close controls. A scan continues when the window loses focus or is
@@ -71,26 +73,28 @@ ending the account session closes the view.
 
 | Conversation | Account scan | Individual scan |
 | --- | --- | --- |
-| Private conversation, bot or Saved Messages | Included | Available |
-| Basic group, supergroup or forum | Included if text sending is allowed | Available |
+| Direct conversation with another person | Included | Available |
+| Bot, service account or Saved Messages | Excluded | Available if eligible |
+| Basic group, supergroup or forum | Excluded | Available |
 | Read-only group or broadcast channel, including a broadcast you administer | Excluded | Available if eligible |
 | Archived chat | Excluded | Available if eligible |
 | Protected chat, Replies, verification codes or migrated source chat | Excluded | No separate report |
 
 The account scan requests main-folder dialogs with folder ID 0 on every
 page. It checks the returned folder again, deduplicates peers and retains
-pinned chats from the first page. It uses Telegram's current
-`Data::CanSendTexts(peer, false)` for groups, allowing forums with topics.
-It does not check every topic separately. These filters run before any
-history or cache lookup. A later scan picks up archive and permission
-changes. A topic menu has no separate report.
+pinned chats from the first page. Only direct chats with other people reach the cache or history
+lookup. This also excludes old cached group summaries from the account
+report. A topic menu has no separate report.
 
 The scanner reads available server history in pages of 100, newest first.
 For a migrated group it follows the predecessor when allowed. Count normal
 messages, omit service events and messages marked as protected, and count
 Saved Messages as outgoing. Unavailable or deleted history cannot be
 reconstructed. **Stop and show results** displays partial results. A failed
-request also marks the report partial.
+request also marks the report partial. When Telegram requests a flood wait,
+show the delay and retry the same history page. Report a failed chat name
+and error type when available, distinguishing the predecessor of a group.
+Continue to the next chat on a permanent failure.
 
 ### Metric definitions
 
@@ -98,20 +102,24 @@ request also marks the report partial.
 | --- | --- |
 | Volume | Total counted messages, sent by you, and total minus sent. Account scope also counts chats with at least one message. |
 | Longest conversation | Calendar days from the first through the last message, inclusive. A conversation on one date spans one day. |
-| Rankings | Up to five positive entries for longest chats, busiest chats, chats by sent count and busiest dates. A chat report ranks senders. |
+| Rankings | The dashboard shows up to ten entries for longest chats, busiest chats, chats by sent count or individual senders. Busiest dates and the fallback tables show up to five entries. |
 | Activity | Local calendar date and hour at the time of each message. Active days have at least one message. The hourly peak uses the first hour tied for the maximum. |
 | Records | Longest uninterrupted run of active dates, longest run with both directions on each date, rounded messages per active day and peak hour. Account streaks combine all included chats. |
 | Conversation starts | In a chat, count the first message and the first after each gap of at least eight hours, credited to the later sender. |
 | Median reply time | Elapsed seconds between consecutive messages from different senders less than eight hours apart. Credit the later sender and display the median in minutes with one decimal. This measures turn-taking, regardless of explicit reply links. |
 | Media | Photos, videos, GIFs, voice messages, whole minutes of voice duration, other files, stickers, forwards and edits. Forward and edit flags may overlap media totals. |
-| Sticker rankings | Group by Telegram sticker document ID. Rank all sends and your sends separately. Each grid shows up to ten stickers, five per row in descending order, with the count below each thumbnail. Use the sticker emoji or document ID while the preview is unavailable. This uses scanned history independently of the picker's local counters. |
+| Sticker rankings | Group by Telegram sticker document ID. Rank outgoing and incoming sticker messages separately. The podium and remaining tiles show up to ten stickers, with the count below each thumbnail. Use the sticker emoji or document ID while the preview is unavailable. This uses scanned history independently of the picker's local counters. |
 
 ### Dashboard and export
 
-The interactive report has overview, activity, people, media, stickers and
-records sections. The account chart groups by chat and defaults to private
-conversations and outgoing messages when available. The chat chart groups
-by sender. Controls select direction, chat type, a series, dates, period
+The interactive report opens on a recap, with separate Messages, Activity,
+People, Conversations (account only), Stickers, Media, Words and Records
+sections. The scope picker opens the selected conversation or account report
+in its own statistics window. The recap shows the signed-in user’s profile photo with initials as a fallback.
+The recap and Messages share the
+stacked chart, legend, and selected filters. The account chart groups by chat
+and defaults to all eligible chats and outgoing messages when available. The chat chart groups
+by sender. Controls select direction, a series, dates, period
 and top 5, 10 or 20. Remaining series form **Other**. Percentage mode
 normalizes each bar. Filters change the chart, leaving report-wide metrics
 and export scope intact.
@@ -121,34 +129,66 @@ options cover all time, this year, last year, the current month and eleven
 preceding months, or a custom inclusive range. Selecting a year drills into
 months. Selecting a month or week drills into days.
 
-Sample the circular part of each available profile thumbnail on a 32 by 32
-grid. Skip samples whose RGB channel spread is below 32. Weight the
-remaining samples by that spread across 16 hue buckets. Use the strongest
-bucket's mean color with HSL saturation at least 145 and lightness clamped
-to 100–160 on Qt's 0–255 scale. With fewer than 51 colorful samples, derive
-a stable hue from the serialized peer ID multiplied by 137 modulo 360,
-with saturation 170 and lightness 130. Only the resulting color is exported.
-Use Telegram's name color until an image is available. Request missing thumbnails only for
-visible series. Update bars, legend and hover indicators together.
+Chart colors are assigned from a 24-color palette and saved against the
+serialized Telegram peer ID in per-account preferences. Existing assignments
+survive new contacts, renamed peers, profile photo changes and cache rebuilds.
+A legend entry opens its palette and custom color input, with controls to
+reset to automatic, isolate or hide the series. Color edits update other
+open statistics windows for the account. Names, avatar rings and ranking bars use the same series color as the chart.
+Match each person by report index, including in the searchable pickers and
+Inside Jokes, so duplicate names remain distinct. Request visible portraits
+on demand and replace initials wherever the same person appears.
 
-**Export as HTML** writes a standalone UTF-8 file with embedded data,
-styles, JavaScript and available sticker thumbnails. It retains sampled
-colors without embedding profile photos. The interactive view uses the
-embedded webview when available and falls back to a text browser with
-summary tables. The file contains names and daily counts for every series
-in the report, including hidden ones. Treat it as private. It contains
-no message bodies. Exported files remain on disk independently of the
-Telegram cache.
+The three most used stickers sit on gold, silver and bronze steps.
+Selecting one of the ten stickers shows its count and share of all stickers
+in that direction. Timeline opens that selection. Load additional thumbnails
+for monthly favorites and shared stickers as those views open. HTML exports
+embed the thumbnails available at save time.
+
+The sticker timeline shows monthly totals for the selected sticker and the
+most-used sticker for each month in the selected direction. Inside Jokes
+shows stickers used in both directions in a private conversation, with
+separate sent and received counts. The account report also shows sticker
+types found only in the selected conversation among scanned chats. Words
+shows outgoing text length and question counts. It counts UTF-16 code units
+after trimming and recognizes ASCII, fullwidth and Arabic question marks.
+During each scan, the scanner counts case-folded words, two- and three-word
+phrases, and standard emoji sequences in outgoing messages and captions. It
+keeps counts in the encrypted statistics cache. The first scan of a report
+backfills histories whose cache lacks language counts. Later scans reuse
+the saved counts and process new messages.
+Each category tracks up to 32,768 different entries and displays the top 20.
+Reports flag when this limit is reached. The rankings hide common English
+words and phrases made entirely of them. Filtering leaves cached counts and
+phrases with other words intact.
+
+**Export as HTML** writes a standalone UTF-8 snapshot with embedded data,
+styles, JavaScript and available profile and sticker thumbnails. Series
+include names and daily counts even when hidden in the chart. The interactive
+view uses the embedded webview when available and falls back to a text
+browser with summary tables. The export includes the same ranked words, phrases, emoji and counts as the
+Telegram report. It omits the raw message history and remains on disk
+independently of the Telegram cache.
+
+The scan window separates the eligible chats ready from the messages read
+in the current chat. It shows cache reuse, scans, unavailable chats and
+remaining work. Where an exact total is unavailable or a scan is following
+a cache checkpoint, it shows messages read with an indeterminate bar.
+Stopping opens a partial report. Resume uses completed chat checkpoints.
 
 ### Persistent cache
 
 - Use the session's encrypted cache, keyed by serialized peer and scope.
   Account summaries group by chat and chat summaries group by sender.
   The two scopes cannot share a summary.
-- Version 1 uses compressed Qt 5.15 data streams with the system time zone,
-  latest message ID, server count, sender and time at the boundary, daily
-  totals, hourly counts, reply histograms, starts, media counters and
-  sticker metadata. Reject invalid or incompatible entries.
+- Use compressed Qt 5.15 data streams with the system time zone, latest
+  message ID, server count, sender and time at the boundary, daily totals,
+  hourly counts, reply histograms, starts, media counters and sticker
+  metadata. Version 2 adds monthly sticker counts and version 3 adds
+  writing aggregates. Version 4 adds language counts. Older
+  summaries still provide their existing totals.
+  New timeline and writing metrics flag incomplete coverage after loading
+  an older summary. Rebuilding the report from history fills those gaps.
 - Save each successfully completed history with a positive checkpoint
   and a compressed entry no larger than 10 MiB. Cache eviction can force a
   rescan. Closing halfway through a chat retains earlier completed chats.
@@ -234,7 +274,7 @@ Paths below are relative to the repository root or to
 
 | Concern | Files and integration points |
 | --- | --- |
-| Statistics access | `settings/sections/settings_advanced.cpp` in `BuildExportSection` and `window/window_peer_menu.cpp` in `Filler::addExportChat` |
+| Statistics access | `window/window_main_menu.cpp` in `MainMenu::setupMenu` and `window/window_peer_menu.cpp` in `Filler::addExportChat` |
 | Scan, UI, aggregation and export | [info_conversation_statistics.cpp](../Telegram/SourceFiles/info/statistics/info_conversation_statistics.cpp), its header and `info/info.style` |
 | Report resources | [statistics.js](../Telegram/Resources/export_html/statistics.js), [statistics.css](../Telegram/Resources/export_html/statistics.css) and `Telegram/Resources/qrc/telegram/export.qrc` |
 | Cache identity and invalidation | `data/data_conversation_cache.h` and `data/data_session.cpp` |
@@ -325,7 +365,7 @@ python .agents/shared/scripts/build.py
 
 | Check | Observed result |
 | --- | --- |
-| Source replay | All 26 files applied to a temporary index based on v7.6.0. The resulting tree matched the integration commit. |
+| Source replay | All 26 files applied to a temporary index based on v7.6.0. The replay matched the source at `808d6af6f1` with this document excluded. |
 | Debug executable | File version 7.6.0.0. An isolated copy with an empty portable profile reported 7.6 Stable and reached `launch_finished`. Both the legacy `-quit` command and the client exited with code zero. |
 | C++ fixtures | Stable release parsing, sticker thresholds, ordering, limits, removal, chat eligibility, date span, eight-hour boundary, median, cache round trip and version rejection passed. Peer and protocol inputs were simulated. |
 | Dashboard | Headless Chrome passed checks with synthetic data for calendar days, all four periods, drill-down, filters, person selection, tabs and matching profile colors in bars and legend. |
@@ -339,7 +379,7 @@ those interactive checks for a suitable test account.
 
 | Exercise | Expected result |
 | --- | --- |
-| Mix a pinned private chat, writable forum, archived group, read-only group and broadcast | Account totals include only the private chat and forum. Archive or restrict a previously counted chat and reopen to check the cache cannot reintroduce it. |
+| Mix a pinned private chat, bot, Saved Messages, writable forum, archived chat and broadcast | Account totals include only the private chat. Archive it and reopen to check the cache cannot reintroduce it. |
 | Minimize, restore, then close partway through a large scan | Other windows remain usable. Minimize keeps scanning. Reopen reuses completed chats and retries the interrupted one. |
 | Add one message, reopen, then run a full rebuild | Both results agree, including the reply across the old checkpoint. Delete the checkpoint and verify that the affected chat recovers. |
 | Use two senders with two replies by the same sender after 60 and 120 seconds, followed by an eight-hour gap | The median for that sender is 1.5 minutes. Exactly eight hours starts a new conversation. |
