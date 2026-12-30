@@ -10010,6 +10010,14 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 "lng_conversation_stats_showseries" = "Show in chart";
 "lng_conversation_stats_hideseries" = "Hide from chart";
 "lng_conversation_stats_resetcolor" = "Reset to automatic";
+"lng_conversation_stats_byperson" = "By person";
+"lng_conversation_stats_topeople" = "Sent to";
+"lng_conversation_stats_frompeople" = "Received from";
+"lng_conversation_stats_leaderboard" = "Sticker leaderboard";
+"lng_conversation_stats_recipients" = "Top recipients";
+"lng_conversation_stats_senderssticker" = "Top senders";
+"lng_conversation_stats_sentshare" = "% of total sent";
+"lng_conversation_stats_receivedshare" = "% of total received";
 "lng_conversation_stats_podium" = "Podium";
 "lng_conversation_stats_timeline" = "Timeline";
 "lng_conversation_stats_insidejokes" = "Inside jokes";

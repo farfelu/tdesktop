@@ -536,6 +536,14 @@ template <typename Range, typename Value, typename Render>
 		{ u"volume"_q, tr::lng_conversation_stats_volume(tr::now) },
 		{ u"outgoing"_q, tr::lng_conversation_stats_outgoing(tr::now) },
 		{ u"senders"_q, tr::lng_conversation_stats_senders(tr::now) },
+		{ u"byPerson"_q, tr::lng_conversation_stats_byperson(tr::now) },
+		{ u"toPeople"_q, tr::lng_conversation_stats_topeople(tr::now) },
+		{ u"fromPeople"_q, tr::lng_conversation_stats_frompeople(tr::now) },
+		{ u"leaderboard"_q, tr::lng_conversation_stats_leaderboard(tr::now) },
+		{ u"recipients"_q, tr::lng_conversation_stats_recipients(tr::now) },
+		{ u"sendersSticker"_q, tr::lng_conversation_stats_senderssticker(tr::now) },
+		{ u"sentShare"_q, tr::lng_conversation_stats_sentshare(tr::now) },
+		{ u"receivedShare"_q, tr::lng_conversation_stats_receivedshare(tr::now) },
 		{ u"nightMode"_q, tr::lng_menu_night_mode(tr::now) },
 		{ u"podium"_q, tr::lng_conversation_stats_podium(tr::now) },
 		{ u"timeline"_q, tr::lng_conversation_stats_timeline(tr::now) },
@@ -700,7 +708,7 @@ private:
 	int64 _characters = 0;
 	int64 _questions = 0;
 	int64 _longestText = 0;
-	std::map<DocumentId, PeerId> _stickerOwners;
+	std::map<DocumentId, std::vector<std::pair<PeerId, Counts>>> _stickerPeople;
 	struct StickerExchange {
 		std::vector<std::pair<DocumentId, Counts>> favorites;
 	};
@@ -1269,10 +1277,7 @@ void Conversation::mergeChat() {
 	_longestText = std::max(_longestText, _batch.longestText);
 	if (_account) {
 		for (const auto &[id, sticker] : _batch.stickers) {
-			const auto [it, inserted] = _stickerOwners.emplace(id, chat.peer->id);
-			if (!inserted) {
-				it->second = PeerId();
-			}
+			_stickerPeople[id].emplace_back(chat.peer->id, sticker.counts);
 		}
 	}
 	if (chat.peer->isUser() && !chat.peer->isSelf() && !chat.peer->isBot()) {
@@ -1659,7 +1664,18 @@ QString Conversation::dashboardData() const {
 				counts.sent,
 			});
 		}
+		auto people = QJsonArray();
+		if (_account) {
+			for (const auto &[peer, counts] : _stickerPeople.at(id)) {
+				people.append(QJsonArray{
+					indices.at(peer),
+					counts.sent,
+					counts.total - counts.sent,
+				});
+			}
+		}
 		timeline.append(QJsonObject{
+			{ u"people"_q, people },
 			{ u"id"_q, QString::number(id) },
 			{ u"emoji"_q, sticker.emoji },
 			{ u"total"_q, sticker.counts.total },
@@ -1668,9 +1684,9 @@ QString Conversation::dashboardData() const {
 		});
 	}
 	auto unique = std::map<PeerId, int>();
-	for (const auto &[document, owner] : _stickerOwners) {
-		if (owner) {
-			++unique[owner];
+	for (const auto &[document, people] : _stickerPeople) {
+		if (people.size() == 1) {
+			++unique[people.front().first];
 		}
 	}
 	auto exchanges = QJsonArray();

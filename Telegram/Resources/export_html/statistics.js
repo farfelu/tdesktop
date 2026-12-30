@@ -661,7 +661,10 @@ function readStickerImages(container) {
 	}
 }
 readStickerImages(stickerPane);
-const stickerModes = ['podium', 'timeline', ...(account || direct ? ['insideJokes'] : [])];
+const hasPeople = account && stickerSeries.some(s => s.people?.length);
+const stickerModes = ['podium', 'timeline'];
+if (hasPeople) stickerModes.push('byPerson');
+if (account || direct) stickerModes.push('insideJokes');
 stickerPane.replaceChildren();
 const stickerControls = add(stickerPane, 'div', null, 'controls');
 const stickerMode = segments(stickerControls, labels.stickers, stickerModes, 'podium', drawStickers);
@@ -671,6 +674,10 @@ const stickerHeader = add(stickerPanel, 'div', null, 'row');
 const stickerTitle = add(stickerHeader, 'h2');
 const stickerDirection = segments(stickerHeader, labels.direction, ['sent', 'received'],
 	report.stickerTotals[0] ? 'sent' : 'received', drawStickers);
+const peopleDirection = segments(stickerHeader, labels.direction, ['toPeople', 'fromPeople'], 'toPeople', () => {
+	stickerDirection.value = peopleDirection.value === 'toPeople' ? 'sent' : 'received';
+	drawStickers();
+});
 const stickerBody = add(stickerPanel, 'div');
 const requestedStickers = new Set();
 function requestArt(ids) {
@@ -695,10 +702,79 @@ function stickerImage(parent, id, emoji) {
 	}
 }
 
+function showPeople(sticker) {
+	chosenSticker = sticker.id;
+	stickerMode.value = 'byPerson';
+	drawStickers();
+	stickerBody.querySelector('[aria-pressed=true]')?.focus();
+}
+function drawStickerPeople(ranked, percent) {
+	const sent = stickerDirection.value === 'sent';
+	const active = stickerSeries.find(s => s.id === chosenSticker) || ranked[0] || stickerSeries[0];
+	chosenSticker = active.id;
+	stickerTitle.textContent = labels.leaderboard;
+	const strip = add(stickerBody, 'div', null, 'pick-strip');
+	const choices = ranked.includes(active) ? ranked : [active, ...ranked.slice(0, 9)];
+	requestArt(choices.map(s => s.id));
+	for (const sticker of choices) {
+		const count = stickerCount(sticker.total, sticker.sent);
+		const tile = button(strip, '', () => showPeople(sticker),
+			(sticker.emoji || labels.stickers) + ' · ' + number(count));
+		tile.setAttribute('aria-pressed', active === sticker);
+		stickerImage(tile, sticker.id, sticker.emoji);
+	}
+	const rows = active.people.map(([index, to, from]) => ({
+		peer: series[index],
+		count: sent ? to : from,
+		other: sent ? from : to,
+	})).filter(row => row.count).sort((a, b) => b.count - a.count);
+	const sum = stickerCount(active.total, active.sent);
+	const hero = add(stickerBody, 'div', null, 'sticker-hero');
+	stickerImage(hero, active.id, active.emoji);
+	const copy = add(hero, 'div');
+	add(copy, 'strong', labels[stickerDirection.value] + ' · ' + number(sum));
+	add(copy, 'div', labels.people + ' · ' + number(rows.length));
+	button(hero, labels.timeline + ' ›', () => {
+		if (!sum) stickerDirection.value = sent ? 'received' : 'sent';
+		stickerMode.value = 'timeline';
+		drawStickers();
+		stickerBody.querySelector('select')?.focus();
+	});
+	if (!sum) {
+		add(stickerBody, 'p', labels.empty);
+		return;
+	}
+	const head = add(stickerBody, 'div', null, 'rank-head');
+	add(head, 'h2', sent ? labels.recipients : labels.sendersSticker);
+	add(head, 'small', sent ? labels.sentShare : labels.receivedShare);
+	const ranking = add(stickerBody, 'div', null, 'sticker-ranking');
+	const shared = new Map(exchanges.map((entry, i) => [entry.index, i]));
+	for (const [i, { peer, count, other }] of rows.entries()) {
+		const item = shared.has(peer.index) ? button(ranking, '', () => {
+			chosenExchange = shared.get(peer.index);
+			stickerMode.value = 'insideJokes';
+			drawStickers();
+			stickerBody.querySelector('.peer-trigger')?.focus();
+		}) : add(ranking, 'div');
+		item.style.setProperty('--ink', 'var(--peer-' + peer.index + ')');
+		add(item, 'span', number(i + 1), 'place');
+		const text = identity(item, peer).lastChild;
+		const track = add(text, 'span', null, 'track');
+		add(track, 'i').style.width = 100 * count / sum + '%';
+		add(text, 'small', (sent ? labels.received : labels.sent) + ' · ' + number(other));
+		const metric = add(item, 'span', null, 'share');
+		add(metric, 'b', number(count));
+		add(metric, 'small', percent(count, sum));
+		add(item, 'span', shared.has(peer.index) ? '›' : '', 'go');
+		if (shared.has(peer.index)) item.title = labels.insideJokes;
+	}
+}
 function drawStickers() {
 	stickerBody.replaceChildren();
 	const mode = stickerMode.value;
-	stickerDirection.hidden = mode === 'insideJokes';
+	stickerDirection.hidden = mode === 'insideJokes' || mode === 'byPerson';
+	peopleDirection.hidden = mode !== 'byPerson';
+	peopleDirection.value = stickerDirection.value === 'sent' ? 'toPeople' : 'fromPeople';
 	const stickerRank = stickerSeries.filter(s => stickerCount(s.total, s.sent) > 0)
 		.sort((a, b) => stickerCount(b.total, b.sent) - stickerCount(a.total, a.sent)).slice(0, 10);
 	const total = report.stickerTotals[stickerDirection.value === 'sent' ? 0 : 1];
@@ -707,6 +783,10 @@ function drawStickers() {
 	stickerSummary.textContent = number(all) + ' ' + labels.stickers + ' · ' + percent(all, sentTotal + recvTotal) + ' ' + labels.messages;
 	stickerTitle.textContent = mode === 'podium' && stickerRank.length
 		? labels.top + ' ' + stickerRank.length + ' · ' + labels.stickers : labels[mode];
+	if (mode === 'byPerson') {
+		drawStickerPeople(stickerRank, percent);
+		return;
+	}
 	if (mode === 'insideJokes') {
 		const shared = exchanges;
 		if (!shared.length || !shared[chosenExchange]?.favorites.length) {
@@ -776,6 +856,7 @@ function drawStickers() {
 			const count = stickerCount(sticker.total, sticker.sent);
 			add(text, 'strong', '#' + (rank + 1) + ' · ' + labels[stickerDirection.value] + ' ' + number(count));
 			add(text, 'small', percent(count, total) + ' · ' + number(count) + ' / ' + number(total) + ' ' + labels.stickers);
+			if (hasPeople) button(note, labels.byPerson + ' ›', () => showPeople(sticker));
 			button(note, labels.timeline + ' ›', () => {
 				stickerMode.value = 'timeline';
 				drawStickers();
@@ -786,7 +867,8 @@ function drawStickers() {
 		return;
 	}
 	if (!stickerHistoryComplete) add(stickerBody, 'p', labels.historyLimited);
-	const timelineChoices = [...stickerRank, ...stickerSeries.filter(s => !stickerRank.includes(s) && s.months.some(row => stickerCount(row[1], row[2]) > 0))];
+	const timelineChoices = [...stickerRank, ...stickerSeries.filter(s =>
+		!stickerRank.includes(s) && stickerCount(s.total, s.sent) > 0)];
 	const active = timelineChoices.find(s => s.id === chosenSticker) || stickerRank[0];
 	const choices = timelineChoices.map(s => s.id);
 	requestArt(choices);
@@ -802,6 +884,7 @@ function drawStickers() {
 		choice.options[i].textContent = (s.emoji || '◇') + ' · ' + number(stickerCount(s.total, s.sent));
 	});
 
+	if (hasPeople) button(note, labels.byPerson + ' ›', () => showPeople(active));
 	const months = [...new Set(timelineChoices.flatMap(s => s.months.map(row => row[0])))].sort();
 	if (!months.length) return;
 	const byMonth = new Map(active.months.map(([month, total, sent]) => [month, stickerCount(total, sent)]));

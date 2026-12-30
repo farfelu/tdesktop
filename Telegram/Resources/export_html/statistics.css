@@ -190,7 +190,7 @@ button:disabled { opacity: .35; cursor: default }
 }
 .sticker-note { display: flex; flex-wrap: wrap; align-items: center; gap: .85em; padding: .8em; background: var(--soft); border-radius: .9em }
 .sticker-note .sticker-art { width: 1.9em; margin: 0 }
-.sticker-note > :last-child { margin-inline-start: auto }
+.sticker-note > :last-child:not(button + button), .sticker-note > div + button { margin-inline-start: auto }
 .sticker-note > button:not(.peer-trigger) { color: white; background: var(--action); font-weight: 600 }
 .sticker-exchanges { display: grid; grid-template-columns: minmax(0,1fr) 4.5em minmax(0,1fr); align-items: center; gap: .55em 1em; margin-top: 1.2em }
 .sticker-exchanges i { display: block; height: .55em; border-radius: .5em; background: var(--accent); margin-top: .3em }
@@ -363,11 +363,11 @@ button:disabled { opacity: .35; cursor: default }
 .portrait.owner { background: var(--accent); width: 2em; height: 2em; order: -1 }
 .identity { display: inline-flex; gap: .7em; align-items: center; vertical-align: middle; text-align: start; min-width: 0; max-width: 100% }
 .identity > :last-child { min-width: 0; overflow-wrap: anywhere }
-.identity strong, .identity b, .sticker-exchanges > :nth-child(3n) {
+.identity strong, .identity b, .share b, .sticker-exchanges > :nth-child(3n) {
 	color: color-mix(in srgb, var(--ink, var(--other)) 78%, var(--fg));
 	font-weight: 650;
 }
-.dark :is(.identity strong,.identity b,.sticker-exchanges > :nth-child(3n)) {
+.dark :is(.identity strong,.identity b,.share b,.sticker-exchanges > :nth-child(3n)) {
 	color: color-mix(in srgb, var(--ink, var(--other)) 64%, white);
 }
 .identity .portrait { background: var(--ink); box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--ink); margin: 4px }
@@ -388,8 +388,8 @@ button:disabled { opacity: .35; cursor: default }
 .rank-line .portrait { width: 3em; height: 3em }
 .rank-line .identity > :last-child { flex: 1; display: grid; grid-template-columns: 1fr auto; gap: .38em .8em }
 .rank-line .track, .rank-line small { grid-column: 1/-1 }
-.rank-line .track { height: .46em; background: var(--soft); border-radius: .45em }
-.rank-line .track i { display: block; height: 100%; background: var(--ink); border-radius: inherit }
+.rank-line .track, .sticker-ranking .track { height: .46em; background: var(--soft); border-radius: .45em }
+.rank-line .track i, .sticker-ranking .track i { display: block; height: 100%; background: var(--ink); border-radius: inherit }
 .ranking h2 { margin-top: 0; color: var(--fg) }
 .ranking + .ranking { margin-top: 1.5em; padding-top: 1.5em; border-top: 1px solid var(--hover) }
 .dashboard .summary tbody {
@@ -415,6 +415,42 @@ button:disabled { opacity: .35; cursor: default }
 }
 .dashboard .summary b { font-size: 1.55em; color: var(--fg) }
 .dashboard .summary tr:first-child b { color: var(--accent) }
+.pick-strip { display: grid; grid-template-columns: repeat(10,minmax(0,1fr)); gap: 5px; margin: 12px 0 }
+.pick-strip button { display: grid; place-items: center; padding: 5px; min-width: 0; background: transparent; border-radius: 12px }
+.pick-strip .sticker-art { width: min(100%,54px); margin: 0 }
+.pick-strip button:hover, .sticker-ranking button:hover, .dashboard .legend button:hover { background: var(--hover) }
+.pick-strip button[aria-pressed=true] { background: var(--pale); box-shadow: inset 0 0 0 2px var(--accent) }
+.sticker-hero {
+	display: flex;
+	align-items: center;
+	gap: 18px;
+	padding: 14px 22px;
+	background: linear-gradient(112deg,var(--pale),var(--soft));
+	border-radius: 16px;
+	margin-bottom: 22px;
+	color: var(--muted);
+}
+.sticker-hero strong { display: block; color: var(--fg); font-size: 1.55em; margin-bottom: 3px }
+.sticker-hero .sticker-art { width: 94px; margin: 0; filter: drop-shadow(0 5px 4px #3882ad25) }
+.sticker-hero button { margin-inline-start: auto; background: var(--bg); color: var(--accent); font-weight: 650; padding: .65em 1em }
+.rank-head { display: flex; justify-content: space-between; align-items: baseline; margin: 0 6px 6px }
+.sticker-ranking > * { width: 100%; display: flex; align-items: center; text-align: start; background: transparent; gap: 14px; padding: 10px 6px }
+.sticker-ranking .place { color: var(--muted); font-size: .92em; min-width: 18px; text-align: center }
+.sticker-ranking .identity { flex: 1; gap: 16px }
+.sticker-ranking .portrait { width: 42px; height: 42px }
+.sticker-ranking .identity > span:last-child { flex: 1 }
+.sticker-ranking .track { display: block; margin: 5px 0 }
+.share { min-width: 56px; text-align: end }
+.share b { font-size: 1.18em }
+.go { font-size: 1.55em; width: .5em; color: var(--muted) }
+@media (max-width: 54em) {
+	.pick-strip { grid-template-columns: repeat(5,1fr) }
+	.pick-strip .sticker-art { width: 38px }
+	.sticker-hero { gap: 10px; padding: 10px; font-size: .88em }
+	.sticker-hero .sticker-art { width: 66px }
+	.sticker-ranking > * { gap: 7px }
+	.sticker-ranking .identity { gap: 9px }
+}
 .sticker-grid {
 	display: grid;
 	grid-template-columns: repeat(5, minmax(0, 1fr));
