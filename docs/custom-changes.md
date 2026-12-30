@@ -18,6 +18,7 @@ installation paths, see [Updating your Windows x64 build](custom-windows.md).
 | `v7.6.0` at `9c7a5c6e2981217889822d18931b10a25316fadd` | Official stable release, version 7006000 |
 | `a29db9b2f55a6fb536f55454e9b71eec311628a8` | Integrated 7.6.0 source with both merge conflicts resolved |
 | `60034fee85` | Colorful fallback for muted profile photos and top-ten sticker grids |
+| `fb26fe3517` | Skip already merged releases and omit Release debug symbols |
 
 The custom commits are local. A fresh clone from Telegram contains only the
 official side of the history. To export the integrated source changes from
@@ -25,14 +26,14 @@ this checkout, run the following at its root. Git writes the patch directly
 so PowerShell cannot change its encoding.
 
 ```powershell
-git diff --binary --full-index --output=custom-7.6.0.patch v7.6.0 60034fee85 -- . ':(exclude)docs/custom-changes.md'
+git diff --binary --full-index --output=custom-7.6.0.patch v7.6.0 fb26fe3517 -- . ':(exclude)docs/custom-changes.md'
 ```
 
 Keep a copy of the patch outside the checkout alongside this document.
 It contains the complete 26-file implementation delta, including the updater
 and its guide. It excludes ignored credentials, account data, dependencies
 and build products. Applying it to a clean 7.6.0 index produced Git tree
-`a0ccb4af58d80ddfebfc89b8f7eddbe13cd862b6`, matching the updated code.
+`ff451f39144cef2cba7010a80238882d45bc3fdf`, matching the updated code.
 
 To replay it in a separate clean checkout, copy the patch into the parent
 directory first. Use a new directory beside the build caches.
@@ -197,13 +198,16 @@ and credential setup. The following rules define the custom behavior.
    order. Read `Telegram/build/version` at each candidate, require both
    alpha and beta fields to be zero, and match the version to the tag.
    Check mode reports the selection. Merge mode requires `codex/custom`,
-   no pending tracked changes and no unfinished merge. It merges the
-   selected commit and synchronizes submodules. Build-only skips the merge.
+   no pending tracked changes and no unfinished merge. Check whether the
+   selected commit is an ancestor of HEAD. Merge only if absent, then sync
+   submodules even if already merged. Build-only skips both Git operations.
 2. Use x64 MSVC 14.44, SDK 10.0.26100.0, Ninja Multi-Config, Python 3.10,
    project dependency preparation and the win64 target. The MSBuild props
    file maps v143 projects under VS 18 to the installed v145 toolset while
    preserving the selected compiler version. Keep LTO, crash reporting
-   and the official auto-updater disabled for this build.
+   and the official auto-updater disabled for this build. Set the MSVC debug
+   information format to ProgramDatabase only for Debug. Release omits
+   compiler debug information and links with `/DEBUG:NONE` to avoid LNK1140.
 3. Environment credentials override ignored `telegram.local.json`.
    Test credentials are allowed for development. Deployment requires
    personal credentials. Never include a profile, credentials, build logs
