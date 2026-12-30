@@ -21,6 +21,9 @@ installation paths, see [Updating your Windows x64 build](custom-windows.md).
 | `fb26fe3517` | Skip already merged releases and omit Release debug symbols |
 | `f5ee47fb7b` | Direct-message account scans, progress, language rankings and interactive reports |
 | `808d6af6f1` | Account statistics below Night Mode in the main menu |
+| `1b61bc2952` | Light and dark report themes and profile photo preloading |
+| `ebb7347dd7` | Per-sticker rankings of senders and recipients |
+| `a8f9be3bba` | Export and scan actions in the report header |
 
 The custom commits are local. A fresh clone from Telegram contains only the
 official side of the history. To export the integrated source changes from
@@ -28,14 +31,14 @@ this checkout, run the following at its root. Git writes the patch directly
 so PowerShell cannot change its encoding.
 
 ```powershell
-git diff --binary --full-index --output=custom-7.6.0.patch v7.6.0 808d6af6f1 -- . ':(exclude)docs/custom-changes.md'
+git diff --binary --full-index --output=custom-7.6.0.patch v7.6.0 a8f9be3bba -- . ':(exclude)docs/custom-changes.md'
 ```
 
 Keep a copy of the patch outside the checkout alongside this document.
 It contains the complete 26-file implementation delta, including the updater
 and its guide. It excludes ignored credentials, account data, dependencies
 and build products. Applying it to a clean 7.6.0 index produced Git tree
-`085aad5e1fea1c19add9f893762f3322073f533b`, matching the updated code.
+`5dc751157e3cd7e8620838cc5a01ea47f36c7047`, matching the updated code.
 
 To replay it in a separate clean checkout, copy the patch into the parent
 directory first. Use a new directory beside the build caches.
@@ -136,14 +139,28 @@ A legend entry opens its palette and custom color input, with controls to
 reset to automatic, isolate or hide the series. Color edits update other
 open statistics windows for the account. Names, avatar rings and ranking bars use the same series color as the chart.
 Match each person by report index, including in the searchable pickers and
-Inside Jokes, so duplicate names remain distinct. Request visible portraits
-on demand and replace initials wherever the same person appears.
+Inside Jokes, so duplicate names remain distinct. Account reports preload up to 100 missing
+portraits in order of message volume. Other portraits load when visible.
+Replace initials wherever the same person appears as each photo arrives.
+
+The report has separate light and dark palettes. In Telegram it follows
+the current window theme. A standalone HTML file follows the browser
+preference until the viewer uses its sun or moon button. Keep stored peer
+colors for bars and rings and adjust name contrast for each background.
 
 The three most used stickers sit on gold, silver and bronze steps.
 Selecting one of the ten stickers shows its count and share of all stickers
 in that direction. Timeline opens that selection. Load additional thumbnails
 for monthly favorites and shared stickers as those views open. HTML exports
 embed the thumbnails available at save time.
+
+In an account report, By person ranks the recipients or senders of the selected
+sticker. Divide each count by the sticker total in the chosen direction and
+show the opposite count separately. Preserve the selection across Timeline
+and By person. Link rows with shared favorites to Inside Jokes. Collect counts
+before merging the per-chat sticker summaries, including cached counts.
+Only featured stickers need a per-person breakdown in the export. Omit this
+tab when the data is absent, including when restyling a legacy HTML file.
 
 The sticker timeline shows monthly totals for the selected sticker and the
 most-used sticker for each month in the selected direction. Inside Jokes
@@ -161,6 +178,11 @@ Each category tracks up to 32,768 different entries and displays the top 20.
 Reports flag when this limit is reached. The rankings hide common English
 words and phrases made entirely of them. Filtering leaves cached counts and
 phrases with other words intact.
+
+The top-right header groups **Export as HTML** with the three-dot menu for
+rebuilding or resuming an incomplete scan. During scans the top controls
+show Stop instead of Export. The native fallback retains top controls until
+the interactive report is ready. No bottom toolbar is reserved.
 
 **Export as HTML** writes a standalone UTF-8 snapshot with embedded data,
 styles, JavaScript and available profile and sticker thumbnails. Series
@@ -203,7 +225,7 @@ Stopping opens a partial report. Resume uses completed chat checkpoints.
 - Session notifications invalidate summaries for observed edits, deletions,
   cleared histories and lost access. Some older edits or deletions may
   escape detection, particularly while offline. Use **⋮ → Rebuild
-  statistics from history** beside the action button to bypass cached
+  statistics from history** in the top-right menu to bypass cached
   counts for the current scope.
 
 ## Local sticker picker
@@ -365,7 +387,7 @@ python .agents/shared/scripts/build.py
 
 | Check | Observed result |
 | --- | --- |
-| Source replay | All 26 files applied to a temporary index based on v7.6.0. The replay matched the source at `808d6af6f1` with this document excluded. |
+| Source replay | All 26 files applied to a temporary index based on v7.6.0. The replay matched the source at `a8f9be3bba` with this document excluded. |
 | Debug executable | File version 7.6.0.0. An isolated copy with an empty portable profile reported 7.6 Stable and reached `launch_finished`. Both the legacy `-quit` command and the client exited with code zero. |
 | C++ fixtures | Stable release parsing, sticker thresholds, ordering, limits, removal, chat eligibility, date span, eight-hour boundary, median, cache round trip and version rejection passed. Peer and protocol inputs were simulated. |
 | Dashboard | Headless Chrome passed checks with synthetic data for calendar days, all four periods, drill-down, filters, person selection, tabs and matching profile colors in bars and legend. |
