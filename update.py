@@ -166,6 +166,12 @@ def main():
     if not args.build_only:
         tag, oid = latest_stable()
         print(f'Latest stable Telegram Desktop release is {tag} ({oid[:12]}).', flush=True)
+        ancestry = subprocess.run(['git', 'merge-base', '--is-ancestor', oid, 'HEAD'])
+        if ancestry.returncode not in (0, 1):
+            ancestry.check_returncode()
+        merged = ancestry.returncode == 0
+        if merged:
+            print(f'{tag} is already included in HEAD. No merge needed.', flush=True)
         if args.check:
             return
         if git('branch', '--show-current') != BRANCH:
@@ -176,10 +182,11 @@ def main():
         sys.exit('Finish or abort the pending merge before building.')
 
     if not args.build_only:
-        subprocess.run([
-            'git', 'merge', '--no-edit', '--no-overwrite-ignore',
-            '-m', f'Merge Telegram Desktop {tag}', oid,
-        ], check=True)
+        if not merged:
+            subprocess.run([
+                'git', 'merge', '--no-edit', '--no-overwrite-ignore',
+                '-m', f'Merge Telegram Desktop {tag}', oid,
+            ], check=True)
         git('submodule', 'sync', '--recursive')
         git('submodule', 'update', '--init', '--recursive')
 
@@ -211,6 +218,7 @@ def main():
     config = 'Debug' if args.debug else 'Release'
     build(sys.executable, 'Telegram/configure.py', '-G', 'Ninja Multi-Config',
           '-DCMAKE_CONFIGURATION_TYPES=Debug;Release', '-DDESKTOP_APP_SPECIAL_TARGET=win64',
+          '-DCMAKE_MSVC_DEBUG_INFORMATION_FORMAT:STRING=$<$<CONFIG:Debug>:ProgramDatabase>',
           '-DDESKTOP_APP_ENABLE_LTO:BOOL=OFF', '-DDESKTOP_APP_DISABLE_CRASH_REPORTS=ON',
           '-DDESKTOP_APP_DISABLE_AUTOUPDATE=ON', *credentials)
     cache = Path('out/CMakeCache.txt').read_text(encoding='utf-8').splitlines()

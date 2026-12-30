@@ -41,7 +41,16 @@ Keep the script and your feature changes committed on `codex/custom`.
 The updater reads tags from the official Telegram Desktop repository,
 orders numeric `vX.Y.Z` versions and skips tags marked beta or alpha in
 `Telegram/build/version`. It never pulls a development branch or pushes.
-It stops for pending tracked edits or a merge conflict. Resolve conflicts
+If the release commit is already in the current branch's history, the
+updater reports that and skips the merge. It still syncs submodules and
+builds the current checkout so local fixes reach the installation. Use
+`update.bat --check` to check the release without building or deploying.
+
+Release builds omit MSVC debug information and link with `/DEBUG:NONE`
+to avoid the linker database size limit. Debug builds keep their symbols.
+The first update with this setting can recompile all Release objects.
+
+The updater stops for pending tracked edits or a merge conflict. Resolve conflicts
 and run `git merge --continue`, or cancel with `git merge --abort`.
 After resolving a conflict, sync changed submodules with
 `git submodule sync --recursive` and `git submodule update --init --recursive`
