@@ -239,6 +239,10 @@ button:disabled { opacity: .35; cursor: default }
 	align-items: center;
 	gap: 11px;
 }
+.report-actions { display: flex; align-items: center; gap: .45em; margin-inline-start: auto }
+.report-actions button:last-child { padding: .6em; display: grid; color: var(--muted); background: transparent; border-radius: 50% }
+.report-actions button:last-child:hover { background: var(--soft); color: var(--accent) }
+.report-actions button:last-child svg { stroke-width: 4 }
 .dashboard .export {
 	background: var(--action);
 	color: white;

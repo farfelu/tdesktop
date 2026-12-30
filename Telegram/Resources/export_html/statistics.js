@@ -100,6 +100,7 @@ const iconPaths = {
 	media: 'M3 4h18v16H3zM3 17l6-6 5 5 3-3 4 4M15 8a1 1 0 1 0 2 0 1 1 0 0 0-2 0',
 	words: 'M3 18l6-14 6 14M5 14h8m7 4V9m0 2q-5-4-5 3t5 2',
 	records: 'M6 3h12v5q0 7-6 7T6 8zM6 5H2q0 7 5 7m11-7h4q0 7-5 7M12 15v5M7 21h10',
+	more: 'M12 5h.01M12 12h.01M12 19h.01',
 	export: 'M12 3v12m-5-5 5 5 5-5M4 15v6h16v-6',
 };
 function icon(parent, key) {
@@ -262,9 +263,17 @@ if (invoke) {
 	} else {
 		button(header, labels.account, () => invoke({ action: 'account' }));
 	}
-	const save = button(header, labels.export, () => invoke({ action: 'export' }));
+	const actions = add(header, 'div', null, 'report-actions');
+	const save = button(actions, labels.export, () => invoke({ action: 'export' }));
 	save.className = 'export';
 	icon(save, 'export');
+	const more = button(actions, '', () => {
+		const rect = more.getBoundingClientRect();
+		invoke({ action: 'menu', x: rect.right / innerWidth, y: rect.bottom / innerHeight });
+	}, labels.more);
+	more.title = labels.more;
+	more.setAttribute('aria-haspopup', 'menu');
+	icon(more, 'more');
 } else {
 	const toggle = button(header, '', () => {
 		systemTheme.onchange = null;
@@ -987,4 +996,5 @@ if (!account) {
 }
 for (const table of [summary, overview.querySelector('table')]) table.classList.add('summary');
 root.classList.add('dashboard');
+invoke?.({ action: 'ready' });
 })();

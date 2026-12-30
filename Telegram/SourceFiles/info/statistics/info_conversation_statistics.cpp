@@ -544,6 +544,7 @@ template <typename Range, typename Value, typename Render>
 		{ u"sendersSticker"_q, tr::lng_conversation_stats_senderssticker(tr::now) },
 		{ u"sentShare"_q, tr::lng_conversation_stats_sentshare(tr::now) },
 		{ u"receivedShare"_q, tr::lng_conversation_stats_receivedshare(tr::now) },
+		{ u"more"_q, tr::lng_credits_more_options(tr::now) },
 		{ u"nightMode"_q, tr::lng_menu_night_mode(tr::now) },
 		{ u"podium"_q, tr::lng_conversation_stats_podium(tr::now) },
 		{ u"timeline"_q, tr::lng_conversation_stats_timeline(tr::now) },
@@ -677,6 +678,8 @@ private:
 	const QString _title;
 	QTextBrowser *_view = nullptr;
 	Ui::RoundButton *_action = nullptr;
+	Fn<void(QPoint)> _showMenu;
+	rpl::variable<bool> _dashboardReady = false;
 	std::vector<Chat> _chats;
 	base::flat_set<PeerId> _seen;
 	int _index = 0;
@@ -754,7 +757,7 @@ Conversation::Conversation(
 	_view->setOpenLinks(false);
 	_view->document()->setDocumentMargin(st::conversationStatsPadding);
 	const auto menu = Ui::CreateChild<Ui::IconButton>(this, st::separatePanelMenu);
-	menu->setClickedCallback([=] {
+	_showMenu = [=](QPoint position) {
 		const auto popup = new Ui::PopupMenu(this, st::popupMenuWithIcons);
 		popup->addAction(tr::lng_conversation_stats_rebuild(tr::now), [=] {
 			crl::on_main(this, [=] {
@@ -772,7 +775,10 @@ Conversation::Conversation(
 				});
 			}, &st::menuIconRestore);
 		}
-		popup->popup(menu->mapToGlobal(menu->rect().topRight()));
+		popup->popup(position);
+	};
+	menu->setClickedCallback([=] {
+		_showMenu(menu->mapToGlobal(menu->rect().bottomRight()));
 	});
 	_action->setClickedCallback([=] {
 		_api.request(_requestId).cancel();
@@ -781,15 +787,20 @@ Conversation::Conversation(
 	paintRequest() | rpl::on_next([=](QRect clip) {
 		QPainter(this).fillRect(clip, st::windowBg);
 	}, lifetime());
-	parent->sizeValue() | rpl::on_next([=](QSize size) {
+	rpl::combine(
+		parent->sizeValue(),
+		_action->sizeValue(),
+		_dashboardReady.value()
+	) | rpl::on_next([=](QSize size, QSize action, bool ready) {
 		resize(size);
 		const auto skip = st::conversationStatsPadding;
-		const auto height = std::max(menu->height(), _action->height());
-		const auto top = size.height() - height - skip;
-		_action->setFullWidth(size.width() - 3 * skip - menu->width());
-		_action->moveToLeft(skip, top + (height - _action->height()) / 2);
-		menu->moveToRight(skip, top + (height - menu->height()) / 2);
-		_view->resize(size.width(), top - skip);
+		const auto height = std::max(menu->height(), action.height());
+		const auto top = ready ? 0 : (height + skip);
+		_action->setVisible(!ready);
+		menu->setVisible(!ready);
+		_action->moveToRight(2 * skip + menu->width(), (height + skip - action.height()) / 2);
+		menu->moveToRight(skip, (height + skip - menu->height()) / 2);
+		_view->setGeometry(0, top, size.width(), size.height() - top);
 		if (_web && _web->widget()) {
 			_web->widget()->setGeometry(_view->geometry());
 		}
@@ -1788,6 +1799,20 @@ void Conversation::showDashboard() {
 			if (message.isObject()) {
 				const auto command = message.object();
 				const auto action = command.value(u"action"_q).toString();
+				if (action == u"ready"_q) {
+					_dashboardReady = true;
+					return;
+				}
+				if (action == u"menu"_q) {
+					const auto anchor = [&](const QString &key, int extent) {
+						const auto ratio = command.value(key).toDouble();
+						return int(std::clamp(ratio, 0., 1.) * extent);
+					};
+					_showMenu(mapToGlobal(QPoint(
+						anchor(u"x"_q, width()),
+						anchor(u"y"_q, height()))));
+					return;
+				}
 				if (action == u"export"_q) {
 					save();
 					return;
@@ -1852,6 +1877,7 @@ void Conversation::showDashboard() {
 	});
 	_web->setNavigationDoneHandler([=](bool success) {
 		if (!success && _web && _web->widget()) {
+			_dashboardReady = false;
 			_web->widget()->hide();
 		} else if (!_finished) {
 			showScanProgress();
