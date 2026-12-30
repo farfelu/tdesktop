@@ -8782,6 +8782,8 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 "lng_conversation_stats_previous" = "Previous periods";
 "lng_conversation_stats_next" = "Next periods";
 "lng_conversation_stats_bychat" = "Messages by chat";
+"lng_conversation_stats_countmode" = "Count";
+"lng_conversation_stats_directscope" = "Only unarchived direct messages with people are included.";
 "lng_conversation_stats_bysender" = "Messages by sender";
 "lng_conversation_stats_people" = "People";
 "lng_conversation_stats_type" = "Chat type";
@@ -9984,3 +9986,60 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 "lng_agent_key_missing" = "Connect an API key for this provider first.";
 
 // Keys finished
+
+"lng_conversation_stats_phrases" = "Phrases";
+"lng_conversation_stats_emojis" = "Emoji";
+"lng_conversation_stats_languagelimited" = "The vocabulary limit was reached. Rankings cover tracked entries.";
+"lng_conversation_stats_phrasedefinition" = "Two or three consecutive words within a message";
+
+"lng_conversation_stats_words" = "Words";
+"lng_conversation_stats_writing" = "Your writing habits";
+"lng_conversation_stats_writinglimited" = "Writing statistics cover messages scanned by this version. Rebuild statistics to include older messages.";
+"lng_conversation_stats_avgtext" = "Average characters per message with text";
+"lng_conversation_stats_longesttext" = "Longest message in characters";
+"lng_conversation_stats_questions" = "Messages ending in a question mark";
+
+"lng_conversation_stats_recap" = "Recap";
+"lng_conversation_stats_messages" = "Messages";
+"lng_conversation_stats_conversations" = "Conversations";
+"lng_conversation_stats_chartcolor" = "Chart color";
+"lng_conversation_stats_colorscope" = "Applies across all chats and reports";
+"lng_conversation_stats_customcolor" = "Custom chart color";
+"lng_conversation_stats_isolate" = "Isolate";
+"lng_conversation_stats_showall" = "Show all";
+"lng_conversation_stats_showseries" = "Show in chart";
+"lng_conversation_stats_hideseries" = "Hide from chart";
+"lng_conversation_stats_resetcolor" = "Reset to automatic";
+"lng_conversation_stats_podium" = "Podium";
+"lng_conversation_stats_timeline" = "Timeline";
+"lng_conversation_stats_insidejokes" = "Inside jokes";
+"lng_conversation_stats_historylimited" = "Sticker history starts when this version first scans the chat. Rebuild statistics to include older messages.";
+"lng_conversation_stats_choosesticker" = "Choose a sticker";
+"lng_conversation_stats_sharedwith" = "Shared with";
+"lng_conversation_stats_noshared" = "No stickers used in both directions.";
+"lng_conversation_stats_monthlyfavorites" = "Monthly favorites";
+"lng_conversation_stats_uniquestickers" = "Sticker types unique to this chat";
+
+"lng_conversation_stats_scanfind" = "Find chats";
+"lng_conversation_stats_scanread" = "Scan messages";
+"lng_conversation_stats_scanprepare" = "Prepare report";
+"lng_conversation_stats_scanlanguageon" = "Counting words, phrases and emoji during this scan";
+"lng_conversation_stats_scanbackground" = "The scan continues when minimized.";
+"lng_conversation_stats_scanready" = "{ready} of {total} chats ready";
+"lng_conversation_stats_scanfound" = "{amount} eligible chats found";
+"lng_conversation_stats_scanfromcache" = "{amount} from cache";
+"lng_conversation_stats_scancompleted" = "{amount} scanned";
+"lng_conversation_stats_scanremaining" = "{amount} remaining";
+"lng_conversation_stats_scanfailed" = "{amount} unavailable";
+"lng_conversation_stats_scanmessages" = "{amount} messages read";
+"lng_conversation_stats_scanmessagestotal" = "{ready} / {total} messages read";
+"lng_conversation_stats_scannew" = "Reading new messages since the last scan";
+"lng_conversation_stats_scanolder" = "Reading earlier history";
+"lng_conversation_stats_scannototal" = "Message total unavailable";
+"lng_conversation_stats_scanresume" = "Resume scan";
+"lng_conversation_stats_scanpaused" = "Choose Resume scan from the menu to reuse saved chats and retry unfinished history.";
+"lng_conversation_stats_pageerror" = "Telegram returned no earlier messages on this page.";
+"lng_conversation_stats_protected" = "Message history is protected.";
+"lng_conversation_stats_dialogerror" = "Could not finish loading the chat list.";
+"lng_conversation_stats_retry" = "Telegram requested a pause. Retrying this page in {amount} seconds.";
+"lng_conversation_stats_scanwordfilter" = "Common English words are hidden. Phrases keep them when they contain another word.";

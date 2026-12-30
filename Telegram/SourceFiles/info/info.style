@@ -1374,6 +1374,6 @@ peerQrEmojiStripSize: 26px;
 peerQrEmojiStripPadding: 9px;
 peerQrEmojiStripBottom: 18px;
 
-conversationStatsSize: size(720px, 740px);
+conversationStatsSize: size(1024px, 780px);
 conversationStatsPadding: 16px;
-conversationStatsSticker: 46px;
+conversationStatsSticker: 128px;

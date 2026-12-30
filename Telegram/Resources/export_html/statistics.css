@@ -118,7 +118,240 @@ button:disabled { opacity: .35; cursor: default }
 	.pager { margin-left: 0 }
 }
 
-.person { max-width: 11em; text-overflow: ellipsis }
+
+.language-ranking ol { margin: .5em 0; padding-inline-start: 2em }
+.language-ranking li { padding: .3em 0 .45em .2em }
+.language-ranking .row { margin: 0 0 .3em; justify-content: space-between }
+.frequency-bar { background: var(--accent); height: .3em; border-radius: .2em }
+
+.dashboard #stickers { background: transparent; padding: 0 }
+#stickers > .controls { justify-content: space-between; margin: 0 0 1em }
+#stickers small, .identity small { display: block; color: var(--muted); font-weight: 450 }
+.sticker-panel { background: var(--bg); border-radius: 1em; padding: 1.15em }
+.sticker-panel > .row { margin-top: 0 }
+.sticker-panel h2 { margin: 0; color: var(--fg) }
+.sticker-panel .segments { background: var(--soft) }
+.podium, .runners { display: grid; gap: .45em; margin: 1em 0; text-align: center }
+.podium { grid-template-columns: repeat(3,minmax(0,1fr)); align-items: end }
+.podium button, .runners button { padding: .5em .15em; background: transparent; min-width: 0 }
+.podium button:first-child { grid-column: 2; grid-row: 1; --medal: #ffca49; --rise: 1.8em }
+.podium button:nth-child(2) { grid-column: 1; grid-row: 1; --medal: #bacde4; --rise: .85em }
+.podium button:nth-child(3) { --medal: #eaa275; --rise: 0em }
+.podium .plinth {
+	display: grid; place-content: start center; position: relative; margin-top: 1.55em;
+	padding-top: 1.35em; height: calc(5.35em + var(--rise)); border-radius: 1em 1em .45em .45em;
+	background: linear-gradient(color-mix(in srgb,var(--medal) 32%,var(--bg)),var(--soft));
+}
+.podium .plinth span {
+	position: absolute; top: -1.05em; left: calc(50% - 1.1em); width: 2.2em; line-height: 1.85em;
+	border-radius: 50%; border: .18em solid var(--bg); background: var(--medal); color: #493728; font-weight: 750;
+}
+.podium .plinth b { font-size: clamp(1.15em,2.4vw,1.65em); color: var(--fg) }
+.podium button[aria-pressed=true] .plinth { box-shadow: inset 0 0 0 2px var(--accent) }
+.runners { grid-template-columns: repeat(7,minmax(0,1fr)) }
+.runners .plinth span { font-size: .78em; color: var(--muted); margin-right: .4em }
+.runners button:is(:hover,[aria-pressed=true]) { background: var(--pale) }
+.sticker-art { display: grid; place-items: center; width: min(100%,2em); aspect-ratio: 1; font-size: 2em; margin: .2em auto }
+.podium .sticker-art { font-size: 3.2em }
+.podium button:first-child .sticker-art { font-size: 4.1em }
+.sticker-art img { width: 100%; height: 100%; min-width: 0; min-height: 0; object-fit: contain }
+@media (prefers-reduced-motion:no-preference) {
+	button .sticker-art { transition: transform .18s ease }
+	button:hover .sticker-art { transform: translateY(-4px) rotate(-4deg) }
+}
+.sticker-note { display: flex; flex-wrap: wrap; align-items: center; gap: .85em; padding: .8em; background: var(--soft); border-radius: .9em }
+.sticker-note .sticker-art { width: 1.9em; margin: 0 }
+.sticker-note > :last-child { margin-inline-start: auto }
+.sticker-note > button:not(.peer-trigger) { color: white; background: var(--accent); font-weight: 600 }
+.sticker-exchanges { display: grid; grid-template-columns: minmax(0,1fr) 4.5em minmax(0,1fr); align-items: center; gap: .55em 1em; margin-top: 1.2em }
+.sticker-exchanges i { display: block; height: .55em; border-radius: .5em; background: var(--accent); margin-top: .3em }
+.sticker-exchanges > :nth-child(3n+1) { text-align: end }
+.sticker-exchanges > :nth-child(3n+1) i { margin-inline-start: auto }
+.sticker-exchanges > :nth-child(3n) { color: var(--other) }
+.sticker-exchanges > :nth-child(3n) i { background: var(--other) }
+.month-chart, .favorites { display: flex; overflow-x: auto; gap: .45em; padding-bottom: .75em; scrollbar-width: thin }
+.month-chart { height: 13em; margin: 1.3em 0; padding-top: 3.4em }
+.month-chart > div { flex: 1 0 3.75em; display: flex; align-items: center; justify-content: end; flex-direction: column; white-space: nowrap }
+.month-chart i { width: 68%; flex: none; background: linear-gradient(#58c9ed,var(--accent)); border-radius: .45em .45em .1em .1em; margin-block: .3em }
+.favorites button { flex: 1 0 6em; background: var(--soft) }
+@media (max-width: 54em) {
+	.runners:not(.favorites) { grid-template-columns: repeat(4,minmax(0,1fr)) }
+	.sticker-panel { padding: .7em }
+}
+.dashboard body { margin: 0 }
+.dashboard {
+	--soft: color-mix(in srgb,var(--hover) 72%,var(--bg));
+	--pale: color-mix(in srgb,var(--accent) 15%,var(--bg));
+	--canvas: color-mix(in srgb,var(--hover) 85%,var(--bg));
+	background: var(--canvas);
+}
+.dashboard main { max-width: 90em; padding: 0 0 1em; font-family: "Segoe UI",system-ui,sans-serif }
+.dashboard main > p { margin-inline: 1.25em }
+.dashboard header, .dashboard nav { background: var(--bg) }
+.dashboard header h1 { font-size: 16px }
+.dashboard header svg, .shell nav svg {
+	width: 19px;
+	height: 19px;
+	stroke: currentColor;
+	stroke-width: 1.8;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+	fill: none;
+	flex: none;
+}
+.dashboard :is(select,input[type=date]) {
+	font-size: 12px;
+	font-weight: 550;
+	background: var(--soft);
+	padding: 8px 10px;
+	border-radius: 9px;
+}
+.dashboard .export, .dashboard .shell nav button {
+	display: flex;
+	align-items: center;
+	gap: 11px;
+}
+.dashboard .export {
+	background: #188bd0;
+	color: white;
+	font-size: 13px;
+	font-weight: 600;
+	padding: 9px 13px;
+	border-radius: 9px;
+	gap: 7px;
+}
+.dashboard .export:hover { background: #127abc }
+.dashboard .export svg { width: 16px; height: 16px }
+.segments {
+	display: inline-flex;
+	flex-wrap: wrap;
+	gap: 2px;
+	padding: 3px;
+	background: var(--soft);
+	border-radius: 9px;
+	max-width: 100%;
+}
+.segments button {
+	color: var(--muted);
+	font-size: 12px;
+	font-weight: 600;
+	background: transparent;
+	border-radius: 7px;
+	padding: 6px 10px;
+}
+.segments button:hover { color: var(--accent) }
+.segments button[aria-pressed=true] {
+	background: var(--bg);
+	color: var(--accent);
+	box-shadow: 0 1px 3px #162c4224;
+}
+.dashboard .shell nav { padding: 12px; align-self: stretch }
+.dashboard .content { min-width: 0; padding: 16px }
+.dashboard .content > :is(section,div) { border-radius: 1em; padding: 1em; background: var(--bg); border: 0 }
+.dashboard .message-graph > .row button, .dashboard .color-editor .controls button {
+	color: var(--accent);
+	font-weight: 600;
+	font-size: 13px;
+	background: transparent;
+}
+.dashboard .message-graph > .row button:hover { background: var(--soft) }
+.dashboard .story button:not(.story-steps button) {
+	background: #ffffff2b;
+	color: white;
+	font-weight: 600;
+	font-size: 13px;
+	border-radius: 20px;
+	padding: 8px 14px;
+}
+.dashboard .story button:not(.story-steps button):hover { background: #ffffff45 }
+.dashboard .shell nav button[aria-pressed=true] { background: var(--pale) }
+
+.dashboard header { display: flex; flex-wrap: wrap; align-items: center; gap: .6em; padding: 13px 18px; border-bottom: 1px solid var(--hover) }
+.dashboard header h1 { margin: 0 auto 0 0 }
+.shell { display: grid; grid-template-columns: 14em minmax(0, 1fr); gap: 0; margin-top: 0 }
+.dashboard .shell nav { display: flex; flex-direction: column; gap: .3em; border: 0; position: static; overflow: visible }
+.dashboard .shell nav button { text-align: start; border: 0; border-radius: 9px; padding: 11px 12px }
+
+.content > section { border: 1px solid var(--hover); border-radius: 1em; padding: 1em; min-width: 0 }
+.content > section > h2:first-child { margin-top: 0 }
+.story { border-radius: .9em; padding: 1.25em; color: white; background: linear-gradient(125deg,#1756a4,#1687bb); margin-bottom: .85em }
+.story { position: relative; overflow: hidden; background: linear-gradient(125deg,#135bad,#1788d4 70%,#45badf) }
+.story::after { content: ""; display: block; clear: both }
+.recap-avatar {
+	float: right;
+	position: relative;
+	display: grid;
+	place-items: center;
+	width: min(29%, 144px);
+	aspect-ratio: 1;
+	border-radius: 50%;
+	margin: .4em .5em .4em 1em;
+	background: linear-gradient(145deg,#84d8ff,#1b62bb);
+	box-shadow: 0 0 0 4px #ffffffdf, 0 0 0 14px #ffffff20;
+}
+.recap-avatar span { font-size: clamp(20px,4vw,40px); font-weight: 650 }
+.recap-avatar img { position: absolute; width: 100%; height: 100%; inset: 0; object-fit: cover; border-radius: 50% }
+.dashboard .story h2 { color: inherit; font-size: clamp(1.7em, 5vw, 3em); margin: .15em 0 }
+.dashboard .story p { color: #fff }
+.story button { color: inherit; background: #102d645e }
+.story-steps { display: flex; gap: .3em; margin-bottom: 1em }
+.story-steps button { flex: 1; background: #ffffff50; min-width: 0; padding: .16em 0; border-block: .4em solid transparent; background-clip: padding-box }
+.story-steps button[aria-pressed=true] { background-color: white }
+.message-graph > .row h2 { margin: .6em 0 }
+.message-graph:not(.compact) > .row button, .compact > .controls { display: none }
+.compact .plot { height: 12em }
+.dashboard .portrait { color: white; font-weight: 650 }
+.dashboard .scan-problem { color: var(--fg); padding: .65em .9em; border-radius: .6em; background: var(--hover) }
+.dashboard .shell nav button[aria-pressed=true] { color: var(--accent); font-weight: 650 }
+.dashboard .shell nav button:hover { color: var(--accent); background: var(--hover) }
+.dashboard .legend { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(10em,100%),1fr)); gap: .45em }
+.dashboard .legend button { display: flex; align-items: center; text-align: start; gap: .65em; border-radius: .65em; min-width: 0 }
+.legend small, .color-editor small { display: block; color: var(--muted) }
+.portrait { position: relative; display: grid; place-items: center; width: 2.4em; height: 2.4em; flex: none; border-radius: 50%; background: var(--bg); color: var(--accent) }
+.portrait img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: 50% }
+.legend .portrait i { position: absolute; right: -.15em; bottom: -.1em; width: 1em; height: 1em; margin: 0; border: .14em solid var(--bg) }
+.muted-peer strong { text-decoration: line-through }
+.color-editor { background: var(--hover); border-radius: .8em; padding: .55em .9em }
+.color-editor button:not(.swatches button) { background: var(--bg) }
+.swatches { display: flex; gap: .4em; flex-wrap: wrap; align-items: center }
+.swatches button, .swatches input { width: 2.3em; height: 2.3em; border-radius: 50%; color: white; text-shadow: 0 1px 3px #16283a; padding: 0 }
+.swatches button[aria-pressed=true] { outline: 2px solid var(--accent); outline-offset: 2px }
+.swatches input { padding: .2em; background: var(--bg) }
+@media (max-width: 46em) {
+	.shell { grid-template-columns: minmax(0,1fr); gap: .45em }
+	.dashboard .shell nav { flex-direction: row; flex-wrap: wrap; padding: 6px }
+	.dashboard .shell nav button { padding: 7px; gap: 5px }
+	.dashboard .content { padding: 8px }
+	.content > section { padding: .65em }
+	.dashboard header h1 { flex-basis: 100% }
+}
+.dashboard header h1 { display: flex; align-items: center; gap: .65em; color: var(--accent) }
+.portrait.owner { background: var(--accent); width: 2em; height: 2em; order: -1 }
+.identity { display: inline-flex; gap: .7em; align-items: center; vertical-align: middle; text-align: start; min-width: 0; max-width: 100% }
+.identity > :last-child { min-width: 0; overflow-wrap: anywhere }
+.identity strong, .identity b { color: var(--ink); font-weight: 650 }
+.identity .portrait { background: var(--ink); box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--ink); margin: 4px }
+.detail .identity { font-size: 1em; gap: .48em }
+.detail .portrait, .peer-trigger .portrait { width: 1.55em; height: 1.55em; box-shadow: 0 0 0 2px var(--ink) }
+.story > .identity { display: flex; width: fit-content; max-width: 60%; background: var(--bg); border-radius: 1em; padding: .7em; margin: .7em 0; font-size: 1.1em }
+.peer-trigger { display: inline-flex; gap: .5em; align-items: center; justify-content: space-between; font-weight: 600; background: var(--soft); font-size: .92em }
+.peer-trigger::after { content: ''; width: .43em; height: .43em; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); margin: 0 .25em .24em; flex: none }
+.peer-picker { border: 0; padding: 1em; border-radius: 1.2em; background: var(--bg); color: var(--fg); width: min(24em,92vw); font: .9rem/1.45 "Segoe UI",sans-serif }
+.peer-picker::backdrop { background: #10294355 }
+.peer-picker .row { margin-top: 0 }
+.peer-picker input { flex: 1; min-width: 0; cursor: text }
+.peer-picker > div:last-child { overflow: auto; max-height: 60vh }
+.peer-picker > div:last-child button { display: block; width: 100%; text-align: start; background: transparent }
+.peer-picker > div:last-child button:hover, button.rank-line:hover { background: var(--soft) }
+.rank-line { display: block; width: 100%; padding: .8em .5em; background: transparent }
+.rank-line .identity { width: 100%; gap: 1.15em }
+.rank-line .portrait { width: 3em; height: 3em }
+.rank-line .identity > :last-child { flex: 1; display: grid; grid-template-columns: 1fr auto; gap: .38em .8em }
+.rank-line .track, .rank-line small { grid-column: 1/-1 }
+.rank-line .track { height: .46em; background: var(--soft); border-radius: .45em }
+.rank-line .track i { display: block; height: 100%; background: var(--ink); border-radius: inherit }
+.ranking h2 { margin-top: 0; color: var(--fg) }
+.ranking + .ranking { margin-top: 1.5em; padding-top: 1.5em; border-top: 1px solid var(--hover) }
 .dashboard .summary tbody {
 	display: grid;
 	grid-template-columns: repeat(auto-fit, minmax(7.5em, 1fr));
