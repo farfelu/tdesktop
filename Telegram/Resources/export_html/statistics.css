@@ -1,14 +1,43 @@
 * { box-sizing: border-box }
 [hidden] { display: none !important }
-.dashboard { background: var(--bg); color: var(--fg); color-scheme: normal }
+.dashboard {
+	color-scheme: light;
+	--bg: #fff;
+	--fg: #1d3145;
+	--muted: #60758b;
+	--accent: #0979bd;
+	--hover: #e7f0f9;
+	--soft: #f0f5fb;
+	--pale: #dcefff;
+	--canvas: #edf3fa;
+	--line: #dfebf6;
+	--action: #107abf;
+	--shadow: 0 2px 6px #243d5c08;
+	color: var(--fg);
+	background: var(--canvas);
+}
+.dashboard.dark {
+	color-scheme: dark;
+	--bg: #1b2b3c;
+	--fg: #edf5ff;
+	--muted: #a4b9ce;
+	--accent: #6bc3ff;
+	--hover: #2b4259;
+	--soft: #23374c;
+	--pale: #224869;
+	--canvas: #101d2b;
+	--line: #2a4057;
+	--action: #126fae;
+	--shadow: 0 3px 9px #00000014;
+}
 .dashboard main {
-	max-width: 62em;
-	padding: 0 1.4em 1em;
-	font: 0.9rem/1.45 system-ui, sans-serif;
+	max-width: 90em;
+	padding: 0 0 1em;
+	font: .92rem/1.45 "Segoe UI",system-ui,sans-serif;
 	font-variant-numeric: tabular-nums;
 }
 .dashboard h1 { font-size: 1.45em; color: var(--fg); margin: 1em 0 .45em }
-.dashboard h2, .dashboard b { color: var(--accent); font-weight: 600 }
+.dashboard h2, .dashboard b { color: var(--fg); font-weight: 650 }
 .dashboard h2 { font-size: 1.12em; margin: 1.3em 0 .65em }
 .dashboard p { color: var(--muted); font-size: .92em; margin: .8em 0 }
 .dashboard table { border-collapse: collapse }
@@ -154,7 +183,7 @@ button:disabled { opacity: .35; cursor: default }
 .sticker-art { display: grid; place-items: center; width: min(100%,2em); aspect-ratio: 1; font-size: 2em; margin: .2em auto }
 .podium .sticker-art { font-size: 3.2em }
 .podium button:first-child .sticker-art { font-size: 4.1em }
-.sticker-art img { width: 100%; height: 100%; min-width: 0; min-height: 0; object-fit: contain }
+.sticker-art img { filter: drop-shadow(0 3px 4px #0e29451f); width: 100%; height: 100%; min-width: 0; min-height: 0; object-fit: contain }
 @media (prefers-reduced-motion:no-preference) {
 	button .sticker-art { transition: transform .18s ease }
 	button:hover .sticker-art { transform: translateY(-4px) rotate(-4deg) }
@@ -162,7 +191,7 @@ button:disabled { opacity: .35; cursor: default }
 .sticker-note { display: flex; flex-wrap: wrap; align-items: center; gap: .85em; padding: .8em; background: var(--soft); border-radius: .9em }
 .sticker-note .sticker-art { width: 1.9em; margin: 0 }
 .sticker-note > :last-child { margin-inline-start: auto }
-.sticker-note > button:not(.peer-trigger) { color: white; background: var(--accent); font-weight: 600 }
+.sticker-note > button:not(.peer-trigger) { color: white; background: var(--action); font-weight: 600 }
 .sticker-exchanges { display: grid; grid-template-columns: minmax(0,1fr) 4.5em minmax(0,1fr); align-items: center; gap: .55em 1em; margin-top: 1.2em }
 .sticker-exchanges i { display: block; height: .55em; border-radius: .5em; background: var(--accent); margin-top: .3em }
 .sticker-exchanges > :nth-child(3n+1) { text-align: end }
@@ -179,14 +208,13 @@ button:disabled { opacity: .35; cursor: default }
 	.sticker-panel { padding: .7em }
 }
 .dashboard body { margin: 0 }
-.dashboard {
-	--soft: color-mix(in srgb,var(--hover) 72%,var(--bg));
-	--pale: color-mix(in srgb,var(--accent) 15%,var(--bg));
-	--canvas: color-mix(in srgb,var(--hover) 85%,var(--bg));
-	background: var(--canvas);
-}
-.dashboard main { max-width: 90em; padding: 0 0 1em; font-family: "Segoe UI",system-ui,sans-serif }
-.dashboard main > p { margin-inline: 1.25em }
+.dashboard main > p { margin: .55em 1.5em; font-size: .85em }
+.report-info { padding: .5em 1.3em; font-size: .9em; color: var(--muted) }
+.report-info summary { width: fit-content; color: var(--accent); cursor: pointer; font-weight: 600 }
+.report-info p { margin: .4em 0 }
+.dashboard header h1:has(+ .theme-toggle) { flex: 1; min-width: 0 }
+.theme-toggle { display: grid; place-items: center; padding: 9px; color: var(--accent); background: var(--soft); border-radius: 50% }
+.theme-toggle:hover { background: var(--pale) }
 .dashboard header, .dashboard nav { background: var(--bg) }
 .dashboard header h1 { font-size: 16px }
 .dashboard header svg, .shell nav svg {
@@ -200,7 +228,7 @@ button:disabled { opacity: .35; cursor: default }
 	flex: none;
 }
 .dashboard :is(select,input[type=date]) {
-	font-size: 12px;
+	font-size: 13px;
 	font-weight: 550;
 	background: var(--soft);
 	padding: 8px 10px;
@@ -212,7 +240,7 @@ button:disabled { opacity: .35; cursor: default }
 	gap: 11px;
 }
 .dashboard .export {
-	background: #188bd0;
+	background: var(--action);
 	color: white;
 	font-size: 13px;
 	font-weight: 600;
@@ -233,11 +261,11 @@ button:disabled { opacity: .35; cursor: default }
 }
 .segments button {
 	color: var(--muted);
-	font-size: 12px;
+	font-size: 13px;
 	font-weight: 600;
 	background: transparent;
 	border-radius: 7px;
-	padding: 6px 10px;
+	padding: 7px 11px;
 }
 .segments button:hover { color: var(--accent) }
 .segments button[aria-pressed=true] {
@@ -245,9 +273,15 @@ button:disabled { opacity: .35; cursor: default }
 	color: var(--accent);
 	box-shadow: 0 1px 3px #162c4224;
 }
-.dashboard .shell nav { padding: 12px; align-self: stretch }
+.dashboard .shell nav { padding: 12px; align-self: start; border-radius: 0 0 16px 16px }
 .dashboard .content { min-width: 0; padding: 16px }
-.dashboard .content > :is(section,div) { border-radius: 1em; padding: 1em; background: var(--bg); border: 0 }
+.dashboard .content > :is(section,div):not(#stickers), .sticker-panel {
+	border-radius: 16px;
+	padding: clamp(14px, 1.6vw, 22px);
+	background: var(--bg);
+	border: 1px solid var(--line);
+	box-shadow: var(--shadow);
+}
 .dashboard .message-graph > .row button, .dashboard .color-editor .controls button {
 	color: var(--accent);
 	font-weight: 600;
@@ -266,10 +300,10 @@ button:disabled { opacity: .35; cursor: default }
 .dashboard .story button:not(.story-steps button):hover { background: #ffffff45 }
 .dashboard .shell nav button[aria-pressed=true] { background: var(--pale) }
 
-.dashboard header { display: flex; flex-wrap: wrap; align-items: center; gap: .6em; padding: 13px 18px; border-bottom: 1px solid var(--hover) }
+.dashboard header { display: flex; flex-wrap: wrap; align-items: center; gap: .6em; padding: 13px 18px; border-bottom: 1px solid var(--line) }
 .dashboard header h1 { margin: 0 auto 0 0 }
 .shell { display: grid; grid-template-columns: 14em minmax(0, 1fr); gap: 0; margin-top: 0 }
-.dashboard .shell nav { display: flex; flex-direction: column; gap: .3em; border: 0; position: static; overflow: visible }
+.dashboard .shell nav { display: flex; flex-direction: column; gap: .3em; border: 0; position: sticky; max-height: 100vh; overflow-y: auto }
 .dashboard .shell nav button { text-align: start; border: 0; border-radius: 9px; padding: 11px 12px }
 
 .content > section { border: 1px solid var(--hover); border-radius: 1em; padding: 1em; min-width: 0 }
@@ -305,7 +339,7 @@ button:disabled { opacity: .35; cursor: default }
 .dashboard .shell nav button[aria-pressed=true] { color: var(--accent); font-weight: 650 }
 .dashboard .shell nav button:hover { color: var(--accent); background: var(--hover) }
 .dashboard .legend { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(10em,100%),1fr)); gap: .45em }
-.dashboard .legend button { display: flex; align-items: center; text-align: start; gap: .65em; border-radius: .65em; min-width: 0 }
+.dashboard .legend button { display: flex; align-items: center; background: var(--soft); text-align: start; gap: .65em; border-radius: .8em; min-width: 0 }
 .legend small, .color-editor small { display: block; color: var(--muted) }
 .portrait { position: relative; display: grid; place-items: center; width: 2.4em; height: 2.4em; flex: none; border-radius: 50%; background: var(--bg); color: var(--accent) }
 .portrait img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: 50% }
@@ -319,7 +353,7 @@ button:disabled { opacity: .35; cursor: default }
 .swatches input { padding: .2em; background: var(--bg) }
 @media (max-width: 46em) {
 	.shell { grid-template-columns: minmax(0,1fr); gap: .45em }
-	.dashboard .shell nav { flex-direction: row; flex-wrap: wrap; padding: 6px }
+	.dashboard .shell nav { position: static; flex-direction: row; flex-wrap: wrap; padding: 6px }
 	.dashboard .shell nav button { padding: 7px; gap: 5px }
 	.dashboard .content { padding: 8px }
 	.content > section { padding: .65em }
@@ -329,7 +363,13 @@ button:disabled { opacity: .35; cursor: default }
 .portrait.owner { background: var(--accent); width: 2em; height: 2em; order: -1 }
 .identity { display: inline-flex; gap: .7em; align-items: center; vertical-align: middle; text-align: start; min-width: 0; max-width: 100% }
 .identity > :last-child { min-width: 0; overflow-wrap: anywhere }
-.identity strong, .identity b { color: var(--ink); font-weight: 650 }
+.identity strong, .identity b, .sticker-exchanges > :nth-child(3n) {
+	color: color-mix(in srgb, var(--ink, var(--other)) 78%, var(--fg));
+	font-weight: 650;
+}
+.dark :is(.identity strong,.identity b,.sticker-exchanges > :nth-child(3n)) {
+	color: color-mix(in srgb, var(--ink, var(--other)) 64%, white);
+}
 .identity .portrait { background: var(--ink); box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--ink); margin: 4px }
 .detail .identity { font-size: 1em; gap: .48em }
 .detail .portrait, .peer-trigger .portrait { width: 1.55em; height: 1.55em; box-shadow: 0 0 0 2px var(--ink) }
@@ -353,18 +393,20 @@ button:disabled { opacity: .35; cursor: default }
 .ranking h2 { margin-top: 0; color: var(--fg) }
 .ranking + .ranking { margin-top: 1.5em; padding-top: 1.5em; border-top: 1px solid var(--hover) }
 .dashboard .summary tbody {
-	display: grid;
-	grid-template-columns: repeat(auto-fit, minmax(7.5em, 1fr));
+	display: flex;
+	flex-wrap: wrap;
 	gap: .5em;
 }
 .dashboard .summary tr {
+	flex: 1 1 7.5em;
 	display: flex;
 	flex-direction: column-reverse;
 	justify-content: flex-end;
 	padding: .75em .65em;
 	border-radius: .75em;
-	background: var(--hover);
+	background: var(--soft);
 }
+.dashboard .summary tr:hover { background: var(--hover) }
 .dashboard .summary td {
 	text-align: start;
 	padding: 0;

@@ -536,6 +536,7 @@ template <typename Range, typename Value, typename Render>
 		{ u"volume"_q, tr::lng_conversation_stats_volume(tr::now) },
 		{ u"outgoing"_q, tr::lng_conversation_stats_outgoing(tr::now) },
 		{ u"senders"_q, tr::lng_conversation_stats_senders(tr::now) },
+		{ u"nightMode"_q, tr::lng_menu_night_mode(tr::now) },
 		{ u"podium"_q, tr::lng_conversation_stats_podium(tr::now) },
 		{ u"timeline"_q, tr::lng_conversation_stats_timeline(tr::now) },
 		{ u"insideJokes"_q, tr::lng_conversation_stats_insidejokes(tr::now) },
@@ -1741,11 +1742,6 @@ QString Conversation::dashboardData() const {
 		{ u"hours"_q, hours },
 		{ u"labels"_q, Labels() },
 		{ u"theme"_q, QJsonObject{
-			{ u"bg"_q, st::windowBg->c.name() },
-			{ u"fg"_q, st::windowFg->c.name() },
-			{ u"muted"_q, st::windowSubTextFg->c.name() },
-			{ u"accent"_q, st::windowActiveTextFg->c.name() },
-			{ u"hover"_q, st::windowBgOver->c.name() },
 			{ u"dark"_q, st::windowBg->c.lightnessF() < 0.5 },
 		} },
 		{ u"language"_q, QJsonObject{

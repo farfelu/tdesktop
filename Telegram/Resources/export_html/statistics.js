@@ -5,10 +5,6 @@ const report = JSON.parse(document.getElementById('data').textContent);
 const { profileName, labels, theme, series, hours, account, palette, stickerSeries, stickerMonthly, stickerHistoryComplete, exchanges, direct, writing, language } = report;
 let { profileAvatar } = report;
 const root = document.documentElement;
-for (const [key, value] of Object.entries(theme)) {
-	root.style.setProperty('--' + key, value);
-}
-root.style.colorScheme = theme.dark ? 'dark' : 'light';
 const main = document.querySelector('main');
 const number = new Intl.NumberFormat().format;
 const dayMs = 86400000;
@@ -24,6 +20,8 @@ const requested = new Set();
 const invoke = window.external && typeof window.external.invoke === 'function'
 	? data => window.external.invoke(JSON.stringify(data))
 	: null;
+const systemTheme = matchMedia('(prefers-color-scheme: dark)');
+if (invoke) root.classList.toggle('dark', theme.dark);
 const photos = invoke && new IntersectionObserver(entries => {
 	const indices = new Set();
 	for (const { target, isIntersecting } of entries) {
@@ -68,6 +66,12 @@ for (const [index, peer] of series.entries()) {
 	}
 }
 if (!daily.size) return;
+if (invoke && account) {
+	const pending = series.filter(peer => peer.hasPhoto && !peer.avatar)
+		.sort((a, b) => b.total - a.total).slice(0, 100);
+	for (const peer of pending) requested.add(peer.index);
+	if (pending.length) invoke([...requested]);
+}
 const first = Math.min(...daily.keys());
 const last = Math.max(...daily.keys());
 
@@ -85,6 +89,8 @@ function button(parent, text, action, label) {
 	return el;
 }
 const iconPaths = {
+	moon: 'M20 14A9 9 0 0 1 10 3a9 9 0 1 0 10 11Z',
+	sun: 'M17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1 1m12 12 1 1M5 19l1-1M18 6l1-1',
 	recap: 'M12 2l2.7 7.3L22 12l-7.3 2.7L12 22l-2.7-7.3L2 12l7.3-2.7Z',
 	messages: 'M4 20V10h3v10zM11 20V4h3v16zM18 20v-7h3v7z',
 	activity: 'M4 5h16v16H4zM4 10h16M8 3v4m8-4v4M8 14h2m4 0h2m-8 3h2',
@@ -259,10 +265,29 @@ if (invoke) {
 	const save = button(header, labels.export, () => invoke({ action: 'export' }));
 	save.className = 'export';
 	icon(save, 'export');
+} else {
+	const toggle = button(header, '', () => {
+		systemTheme.onchange = null;
+		setDark(!root.classList.contains('dark'));
+	}, labels.nightMode);
+	toggle.className = 'theme-toggle';
+	toggle.title = labels.nightMode;
+	function setDark(dark) {
+		root.classList.toggle('dark', dark);
+		toggle.setAttribute('aria-pressed', dark);
+		toggle.replaceChildren();
+		icon(toggle, dark ? 'sun' : 'moon');
+	}
+	systemTheme.onchange = event => setDark(event.matches);
+	setDark(systemTheme.matches);
 }
 const shell = add(main, 'div', null, 'shell');
+const info = add(main, 'details', null, 'report-info');
+add(info, 'summary', labels.overview + ' · ' + date(first) + ' – ' + date(last));
 for (const note of notes) {
-	if (!note.classList.contains('scan-problem')) main.append(note);
+	if (note.classList.contains('scan-problem')) continue;
+	if (note === notes.at(-1)) main.append(note);
+	else info.append(note);
 }
 const nav = add(shell, 'nav');
 const content = add(shell, 'div', null, 'content');
@@ -540,7 +565,7 @@ function reset() {
 			sum += peer.sum;
 			for (const [n, value] of peer.bins) bins.set(n, (bins.get(n) || 0) + value);
 		}
-		ranked.push({ name: labels.other, color: theme.muted, sum, bins });
+		ranked.push({ name: labels.other, color: 'var(--muted)', sum, bins });
 	}
 	draw();
 }
@@ -845,7 +870,7 @@ function drawCalendar() {
 		cell.onmouseenter = cell.onfocus = cell.onclick;
 		if (n === a) cell.style.gridRowStart = 1 + (n + 3) % 7;
 		if (total) {
-			cell.style.background = theme.accent;
+			cell.style.background = 'var(--accent)';
 			cell.style.opacity = .22 + .78 * Math.sqrt(total / max);
 			cell.onclick();
 		}
