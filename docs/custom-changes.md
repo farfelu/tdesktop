@@ -2,8 +2,8 @@
 
 This document describes the local `codex/custom` fork at the Telegram Desktop
 [7.6.0 release](https://github.com/telegramdesktop/tdesktop/releases/tag/v7.6.0).
-It covers the Windows updater, local sticker ranking, conversation statistics
-and the integration work needed to carry them forward. For everyday use and
+It covers the Windows updater, local sticker ranking, conversation statistics,
+Archive visibility and release integration. For everyday use and
 installation paths, see [Updating your Windows x64 build](custom-windows.md).
 
 ## Reproduce the source
@@ -24,6 +24,7 @@ installation paths, see [Updating your Windows x64 build](custom-windows.md).
 | `1b61bc2952` | Light and dark report themes and profile photo preloading |
 | `ebb7347dd7` | Per-sticker rankings of senders and recipients |
 | `a8f9be3bba` | Export and scan actions in the report header |
+| `3b3c62feb0` | Keep Archive in the main menu during chat list reordering |
 
 The custom commits are local. A fresh clone from Telegram contains only the
 official side of the history. To export the integrated source changes from
@@ -31,14 +32,14 @@ this checkout, run the following at its root. Git writes the patch directly
 so PowerShell cannot change its encoding.
 
 ```powershell
-git diff --binary --full-index --output=custom-7.6.0.patch v7.6.0 a8f9be3bba -- . ':(exclude)docs/custom-changes.md'
+git diff --binary --full-index --output=custom-7.6.0.patch v7.6.0 3b3c62feb0 -- . ':(exclude)docs/custom-changes.md'
 ```
 
 Keep a copy of the patch outside the checkout alongside this document.
-It contains the complete 26-file implementation delta, including the updater
+It contains the complete 28-file implementation delta, including the updater
 and its guide. It excludes ignored credentials, account data, dependencies
 and build products. Applying it to a clean 7.6.0 index produced Git tree
-`5dc751157e3cd7e8620838cc5a01ea47f36c7047`, matching the updated code.
+`d85a1fd27b51815d274c9ce908c4518933f574e9`, matching the updated code.
 
 To replay it in a separate clean checkout, copy the patch into the parent
 directory first. Use a new directory beside the build caches.
@@ -251,6 +252,14 @@ to these sections. Masks and custom emoji retain their own paths.
   access hash and serialized document for each sticker. Do not mix this
   preference with the statistics cache.
 
+## Archive visibility
+
+The chat list checks its first row to decide whether to hide Archive.
+Even when Telegram defers ordinary chat moves, the Archive folder keeps
+its fixed position at the top. The widget rechecks visibility during
+layout and after rows move. This preserves the main menu setting without
+changing which chats belong to the archive.
+
 ## Windows update and deployment
 
 The [operations guide](custom-windows.md) lists commands, profile locations
@@ -296,6 +305,7 @@ Paths below are relative to the repository root or to
 
 | Concern | Files and integration points |
 | --- | --- |
+| Archive visibility | `dialogs/dialogs_list.cpp` in `List::adjustByDate` and `dialogs/dialogs_inner_widget.cpp` in `InnerWidget::setNarrowRatio` and `InnerWidget::handleChatListEntryRefreshes` |
 | Statistics access | `window/window_main_menu.cpp` in `MainMenu::setupMenu` and `window/window_peer_menu.cpp` in `Filler::addExportChat` |
 | Scan, UI, aggregation and export | [info_conversation_statistics.cpp](../Telegram/SourceFiles/info/statistics/info_conversation_statistics.cpp), its header and `info/info.style` |
 | Report resources | [statistics.js](../Telegram/Resources/export_html/statistics.js), [statistics.css](../Telegram/Resources/export_html/statistics.css) and `Telegram/Resources/qrc/telegram/export.qrc` |
@@ -387,7 +397,8 @@ python .agents/shared/scripts/build.py
 
 | Check | Observed result |
 | --- | --- |
-| Source replay | All 26 files applied to a temporary index based on v7.6.0. The replay matched the source at `a8f9be3bba` with this document excluded. |
+| Source replay | All 28 files applied to a temporary index based on v7.6.0. The replay matched the source at `3b3c62feb0` with this document excluded. |
+| Archive visibility | The Debug build linked. An isolated C++ test with simulated chats reproduced the visible Archive after deferred sorting on the previous revision. The fix passed deferred sorting, initial layout, row movement and normal and collapsed display checks. |
 | Debug executable | File version 7.6.0.0. An isolated copy with an empty portable profile reported 7.6 Stable and reached `launch_finished`. Both the legacy `-quit` command and the client exited with code zero. |
 | C++ fixtures | Stable release parsing, sticker thresholds, ordering, limits, removal, chat eligibility, date span, eight-hour boundary, median, cache round trip and version rejection passed. Peer and protocol inputs were simulated. |
 | Dashboard | Headless Chrome passed checks with synthetic data for calendar days, all four periods, drill-down, filters, person selection, tabs and matching profile colors in bars and legend. |
@@ -401,6 +412,7 @@ those interactive checks for a suitable test account.
 
 | Exercise | Expected result |
 | --- | --- |
+| Move Archive to the main menu, restart, then let new messages reorder chats while the list is scrolled away from the top. Return to the top. | Archive remains accessible from the menu and absent from the list. Choosing Move to chat list restores it. |
 | Mix a pinned private chat, bot, Saved Messages, writable forum, archived chat and broadcast | Account totals include only the private chat. Archive it and reopen to check the cache cannot reintroduce it. |
 | Minimize, restore, then close partway through a large scan | Other windows remain usable. Minimize keeps scanning. Reopen reuses completed chats and retries the interrupted one. |
 | Add one message, reopen, then run a full rebuild | Both results agree, including the reply across the old checkpoint. Delete the checkpoint and verify that the affected chat recovers. |
