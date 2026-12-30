@@ -28,6 +28,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "data/data_user.h"
 #include "info/profile/info_profile_badge.h"
 #include "info/profile/info_profile_emoji_status_panel.h"
+#include "info/statistics/info_conversation_statistics.h"
 #include "info/stories/info_stories_widget.h"
 #include "info/info_memento.h"
 #include "lang/lang_keys.h"
@@ -859,6 +860,15 @@ void MainMenu::setupMenu() {
 			_nightThemeSwitches.fire_copy(*darkMode);
 		}
 	}, _nightThemeToggle->lifetime());
+
+	addAction(
+		tr::lng_stats_title(),
+		{ &st::menuIconStats }
+	)->setClickedCallback([=] {
+		const auto session = &controller->session();
+		controller->window().hideSettingsAndLayer();
+		Info::Statistics::ShowConversation(session);
+	});
 }
 
 void MainMenu::resizeEvent(QResizeEvent *e) {
