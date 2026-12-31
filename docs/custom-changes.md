@@ -25,6 +25,8 @@ installation paths, see [Updating your Windows x64 build](custom-windows.md).
 | `ebb7347dd7` | Per-sticker rankings of senders and recipients |
 | `a8f9be3bba` | Export and scan actions in the report header |
 | `3b3c62feb0` | Keep Archive in the main menu during chat list reordering |
+| `0ed43c5de6` | Persistent account statistics and migration from the shared cache |
+| `b0d53e4ae5` | Separate counts for reused, updated and fully scanned chats |
 
 The custom commits are local. A fresh clone from Telegram contains only the
 official side of the history. To export the integrated source changes from
@@ -32,14 +34,14 @@ this checkout, run the following at its root. Git writes the patch directly
 so PowerShell cannot change its encoding.
 
 ```powershell
-git diff --binary --full-index --output=custom-7.6.0.patch v7.6.0 3b3c62feb0 -- . ':(exclude)docs/custom-changes.md'
+git diff --binary --full-index --output=custom-7.6.0.patch v7.6.0 b0d53e4ae5 -- . ':(exclude)docs/custom-changes.md'
 ```
 
 Keep a copy of the patch outside the checkout alongside this document.
-It contains the complete 28-file implementation delta, including the updater
+It contains the complete 30-file implementation delta, including the updater
 and its guide. It excludes ignored credentials, account data, dependencies
 and build products. Applying it to a clean 7.6.0 index produced Git tree
-`d85a1fd27b51815d274c9ce908c4518933f574e9`, matching the updated code.
+`9ed0f9a900fd693cb81bf5dfe8c3daea7433269c`, matching the updated code.
 
 To replay it in a separate clean checkout, copy the patch into the parent
 directory first. Use a new directory beside the build caches.
@@ -193,29 +195,34 @@ browser with summary tables. The export includes the same ranked words, phrases,
 Telegram report. It omits the raw message history and remains on disk
 independently of the Telegram cache.
 
-The scan window separates the eligible chats ready from the messages read
-in the current chat. It shows cache reuse, scans, unavailable chats and
-remaining work. Where an exact total is unavailable or a scan is following
-a cache checkpoint, it shows messages read with an indeterminate bar.
+The scan window tracks completed chats and messages read in the current
+chat separately. The progress legend and report details distinguish
+unchanged chats, incremental updates and full history scans. The legend
+also shows unavailable chats and remaining work. When an exact total is
+unavailable or the scan is following a checkpoint, it shows messages read
+with an indeterminate bar.
 Stopping opens a partial report. Resume uses completed chat checkpoints.
 
 ### Persistent cache
 
-- Use the session's encrypted cache, keyed by serialized peer and scope.
-  Account summaries group by chat and chat summaries group by sender.
-  The two scopes cannot share a summary.
+- Store summaries in a dedicated encrypted database under the account's
+  `statistics` directory. It uses the account cache key. Media cache size
+  and age limits do not apply. Restarting, updating in place and clearing
+  media leave this database intact. Logging out clears it.
+- Key each summary by serialized peer and scope. Account summaries group
+  by chat and chat summaries group by sender. The two scopes cannot share
+  a summary. If a record is absent, try the old shared cache. Migrate
+  compatible summaries and remove the old copy after a successful write.
 - Use compressed Qt 5.15 data streams with the system time zone, latest
   message ID, server count, sender and time at the boundary, daily totals,
   hourly counts, reply histograms, starts, media counters and sticker
   metadata. Version 2 adds monthly sticker counts and version 3 adds
-  writing aggregates. Version 4 adds language counts. Older
-  summaries still provide their existing totals.
-  New timeline and writing metrics flag incomplete coverage after loading
-  an older summary. Rebuilding the report from history fills those gaps.
+  writing aggregates. Version 4 adds language counts. A missing language
+  section, invalid record or changed time zone requires a fresh scan.
 - Save each successfully completed history with a positive checkpoint
-  and a compressed entry no larger than 10 MiB. Cache eviction can force a
-  rescan. Closing halfway through a chat retains earlier completed chats.
-  No page checkpoint is saved for the interrupted chat.
+  and a compressed entry smaller than 16 MiB. Show a warning for oversized
+  records and failed writes. Closing halfway through a chat retains earlier
+  completed chats. No page checkpoint is saved for the interrupted chat.
 - On reopening, refresh the dialog list. If the newest message matches
   a cached account summary, merge the summary without a history request.
   Otherwise page backwards to the saved ID and merge only newer messages.
@@ -223,7 +230,10 @@ Stopping opens a partial report. Resume uses completed chat checkpoints.
 - Rebuild that chat if the checkpoint disappears or an exact available
   server count disagrees with the old count plus the new messages. Join
   sender timing across the checkpoint to avoid a spurious start.
-- Session notifications invalidate summaries for observed edits, deletions,
+- Keep each scope's last saved message ID in encrypted account preferences.
+  Edits and deletions involving only newer messages leave that summary
+  intact. For a batch, compare the earliest affected message per chat.
+  Invalidate the affected summary for changes within its saved history,
   cleared histories and lost access. Some older edits or deletions may
   escape detection, particularly while offline. Use **⋮ → Rebuild
   statistics from history** in the top-right menu to bypass cached
@@ -309,6 +319,7 @@ Paths below are relative to the repository root or to
 | Statistics access | `window/window_main_menu.cpp` in `MainMenu::setupMenu` and `window/window_peer_menu.cpp` in `Filler::addExportChat` |
 | Scan, UI, aggregation and export | [info_conversation_statistics.cpp](../Telegram/SourceFiles/info/statistics/info_conversation_statistics.cpp), its header and `info/info.style` |
 | Report resources | [statistics.js](../Telegram/Resources/export_html/statistics.js), [statistics.css](../Telegram/Resources/export_html/statistics.css) and `Telegram/Resources/qrc/telegram/export.qrc` |
+| Persistent statistics database | `storage/storage_account.h` and `storage/storage_account.cpp` in `Account::statisticsCache` and `Account::reset` |
 | Cache identity and invalidation | `data/data_conversation_cache.h` and `data/data_session.cpp` |
 | Sticker accounting | `data/stickers/data_sticker_usage.h`, `data/stickers/data_stickers.cpp` and its header |
 | Picker | `chat_helpers/stickers_list_widget.cpp` and its header, `chat_helpers/stickers_list_footer.cpp`, `chat_helpers/chat_helpers.style` |
@@ -397,7 +408,7 @@ python .agents/shared/scripts/build.py
 
 | Check | Observed result |
 | --- | --- |
-| Source replay | All 28 files applied to a temporary index based on v7.6.0. The replay matched the source at `3b3c62feb0` with this document excluded. |
+| Source replay | All 30 files applied to a temporary index based on v7.6.0. The replay matched the source at `b0d53e4ae5` with this document excluded. |
 | Archive visibility | The Debug build linked. An isolated C++ test with simulated chats reproduced the visible Archive after deferred sorting on the previous revision. The fix passed deferred sorting, initial layout, row movement and normal and collapsed display checks. |
 | Debug executable | File version 7.6.0.0. An isolated copy with an empty portable profile reported 7.6 Stable and reached `launch_finished`. Both the legacy `-quit` command and the client exited with code zero. |
 | C++ fixtures | Stable release parsing, sticker thresholds, ordering, limits, removal, chat eligibility, date span, eight-hour boundary, median, cache round trip and version rejection passed. Peer and protocol inputs were simulated. |
@@ -415,6 +426,7 @@ those interactive checks for a suitable test account.
 | Move Archive to the main menu, restart, then let new messages reorder chats while the list is scrolled away from the top. Return to the top. | Archive remains accessible from the menu and absent from the list. Choosing Move to chat list restores it. |
 | Mix a pinned private chat, bot, Saved Messages, writable forum, archived chat and broadcast | Account totals include only the private chat. Archive it and reopen to check the cache cannot reintroduce it. |
 | Minimize, restore, then close partway through a large scan | Other windows remain usable. Minimize keeps scanning. Reopen reuses completed chats and retries the interrupted one. |
+| Restart after scanning, clear only the media cache, then reopen statistics | Unchanged chats reuse saved counts. A sticker sent since the checkpoint adds one use. Editing only newer messages retains the checkpoint. |
 | Add one message, reopen, then run a full rebuild | Both results agree, including the reply across the old checkpoint. Delete the checkpoint and verify that the affected chat recovers. |
 | Use two senders with two replies by the same sender after 60 and 120 seconds, followed by an eight-hour gap | The median for that sender is 1.5 minutes. Exactly eight hours starts a new conversation. |
 | Switch year, month, week and day, then change direction and isolate a series | Correct dates, counts and percentage bars. The legend and bars match when the avatar arrives. Missing photos retain fallback colors. |
