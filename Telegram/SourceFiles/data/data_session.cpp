@@ -110,11 +110,24 @@ namespace Test {
 namespace Data {
 namespace {
 
-void InvalidateConversation(not_null<Session*> session, PeerId id) {
+void InvalidateConversation(
+		not_null<Session*> session,
+		PeerId id,
+		MsgId changed = {}) {
 	const auto peer = session->peerLoaded(id);
 	const auto key = peer ? peer->migrateToOrMe()->id : id;
-	session->cache().remove(ConversationCacheKey(key, true));
-	session->cache().remove(ConversationCacheKey(key, false));
+	auto &local = session->session().local();
+	for (const auto account : { true, false }) {
+		const auto checkpoint = ConversationCheckpointKey(key, account);
+		const auto top = local.readPref<int>(checkpoint);
+		if (key == id && top && changed.bare > top) {
+			continue;
+		}
+		const auto entry = ConversationCacheKey(key, account);
+		local.statisticsCache().remove(entry);
+		session->cache().remove(entry);
+		local.clearPref(checkpoint);
+	}
 }
 
 [[nodiscard]] bool AllowsPhotoResize(const QByteArray &type) {
@@ -2536,12 +2549,17 @@ rpl::producer<> Session::sessionDataAboutToBeCleared() const {
 
 void Session::notifyItemsAboutToBeDestroyed(
 		const std::vector<not_null<HistoryItem*>> &items) {
-	auto peers = base::flat_set<PeerId>();
+	auto earliest = base::flat_map<PeerId, MsgId>();
 	for (const auto &item : items) {
-		const auto peer = item->history()->peer->id;
-		if (item->isRegular() && peers.emplace(peer).second) {
-			InvalidateConversation(this, peer);
+		if (item->isRegular()) {
+			auto &id = earliest[item->history()->peer->id];
+			if (!id || item->id < id) {
+				id = item->id;
+			}
 		}
+	}
+	for (const auto &[peer, id] : earliest) {
+		InvalidateConversation(this, peer, id);
 	}
 	schedulePhotoCacheClear(items);
 	_itemsAboutToBeDestroyed.fire_copy(items);
@@ -3222,7 +3240,7 @@ bool Session::updateExistingMessage(const MTPDmessage &data) {
 
 void Session::updateEditedMessage(const MTPMessage &data) {
 	if (const auto peer = PeerFromMessage(data)) {
-		InvalidateConversation(this, peer);
+		InvalidateConversation(this, peer, IdFromMessage(data));
 	}
 	const auto existing = data.match([](const MTPDmessageEmpty &)
 			-> HistoryItem* {
@@ -3508,7 +3526,10 @@ void Session::processMessagesDeleted(
 		PeerId peerId,
 		const QVector<MTPint> &data) {
 	Tgw::ClearMessagesStorage(_session, peerId, data);
-	InvalidateConversation(this, peerId);
+	if (!data.isEmpty()) {
+		const auto first = std::ranges::min_element(data, {}, &MTPint::v);
+		InvalidateConversation(this, peerId, first->v);
+	}
 	const auto list = messagesList(peerId);
 	const auto affected = historyLoaded(peerId);
 	if (!list && !affected) {

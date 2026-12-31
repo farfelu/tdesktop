@@ -10037,6 +10037,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 "lng_conversation_stats_scanfound" = "{amount} eligible chats found";
 "lng_conversation_stats_scanfromcache" = "{amount} from cache";
 "lng_conversation_stats_scancompleted" = "{amount} scanned";
+"lng_conversation_stats_savefailed" = "Could not save this chat’s statistics. It may need to be scanned again.";
 "lng_conversation_stats_scanremaining" = "{amount} remaining";
 "lng_conversation_stats_scanfailed" = "{amount} unavailable";
 "lng_conversation_stats_scanmessages" = "{amount} messages read";

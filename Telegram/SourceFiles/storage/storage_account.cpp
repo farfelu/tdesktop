@@ -818,6 +818,11 @@ void Account::writeMap() {
 }
 
 void Account::reset() {
+	if (_statisticsCache || QDir(_databasePath + u"statistics"_q).exists()) {
+		statisticsCache().close();
+		statisticsCache().clear();
+		_statisticsCache.reset();
+	}
 	_readingFeatured = 0;
 	_preloadedStickerSets.clear();
 	_writeSearchSuggestionsTimer.cancel();
@@ -1912,6 +1917,21 @@ Core::FileLocation Account::readFileLocation(MediaKey location) {
 		return i.value();
 	}
 	return Core::FileLocation();
+}
+
+Cache::Database &Account::statisticsCache() {
+	if (!_statisticsCache) {
+		auto settings = Cache::Database::Settings();
+		settings.clearOnWrongKey = true;
+		settings.trackEstimatedTime = false;
+		settings.totalSizeLimit = 0;
+		settings.totalTimeLimit = 0;
+		_statisticsCache.emplace(Core::App().databases().get(
+			_databasePath + u"statistics"_q,
+			settings));
+		(*_statisticsCache)->open(cacheKey());
+	}
+	return **_statisticsCache;
 }
 
 EncryptionKey Account::cacheKey() const {

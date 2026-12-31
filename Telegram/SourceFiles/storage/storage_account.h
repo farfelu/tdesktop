@@ -12,6 +12,7 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "data/stickers/data_stickers_set.h"
 #include "data/data_drafts.h"
 #include "storage/cache/storage_cache_database.h"
+#include "storage/storage_databases.h"
 #include "webview/webview_common.h"
 
 class History;
@@ -139,6 +140,7 @@ public:
 	void updateDownloads(Fn<std::optional<QByteArray>()> downloadsSerialize);
 	[[nodiscard]] QByteArray downloadsSerialized() const;
 
+	[[nodiscard]] Cache::Database &statisticsCache();
 	[[nodiscard]] EncryptionKey cacheKey() const;
 	[[nodiscard]] QString cachePath() const;
 	[[nodiscard]] Cache::Database::Settings cacheSettings() const;
@@ -371,6 +373,7 @@ private:
 	const QString _basePath;
 	const QString _tempPath;
 	const QString _databasePath;
+	std::optional<DatabasePointer> _statisticsCache;
 
 	MTP::AuthKeyPtr _localKey;
 

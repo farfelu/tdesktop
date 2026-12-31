@@ -24,7 +24,6 @@ https://github.com/telegramdesktop/tdesktop/blob/master/LEGAL
 #include "main/main_session.h"
 #include "mtproto/sender.h"
 #include "storage/cache/storage_cache_database.h"
-#include "storage/file_download.h"
 #include "storage/storage_account.h"
 #include "ui/emoji_config.h"
 #include "ui/image/image.h"
@@ -630,6 +629,8 @@ private:
 	void showScanProgress();
 	void requestDialogs(int date, int id, MTPInputPeer offset);
 	void startHistory();
+	void readSummary(bool legacy);
+	void saveSummary(QByteArray bytes);
 	void beginScan();
 	void connectMessages(PeerId sender, TimeId time);
 	void mergeChat();
@@ -910,9 +911,24 @@ void Conversation::startHistory() {
 		beginScan();
 		return;
 	}
+	readSummary(false);
+}
+
+void Conversation::readSummary(bool legacy) {
 	const auto key = Data::ConversationCacheKey(_current->id, _account);
 	const auto weak = base::make_weak(this);
-	_session->data().cache().get(key, [=](QByteArray &&bytes) {
+	auto &cache = legacy
+		? _session->data().cache()
+		: _session->local().statisticsCache();
+	cache.get(key, [=](QByteArray &&bytes) {
+		if (!legacy && bytes.isEmpty()) {
+			crl::on_main(weak, [=] {
+				if (!_finished) {
+					readSummary(true);
+				}
+			});
+			return;
+		}
 		auto summary = Decode(bytes);
 		crl::on_main(weak, [=, summary = std::move(summary)]() mutable {
 			if (_finished) {
@@ -923,6 +939,9 @@ void Conversation::startHistory() {
 				&& summary.language.has_value()
 				&& (!_account || top >= summary.top)) {
 				_batch = std::move(summary);
+				if (legacy) {
+					saveSummary(bytes);
+				}
 				if (_account && top == _batch.top) {
 					_usedCache = true;
 					++_cachedChats;
@@ -933,6 +952,27 @@ void Conversation::startHistory() {
 				}
 			}
 			beginScan();
+		});
+	});
+}
+
+void Conversation::saveSummary(QByteArray bytes) {
+	const auto peer = _chats[_index].peer->id;
+	const auto key = Data::ConversationCacheKey(peer, _account);
+	if (bytes.isEmpty() || bytes.size() >= Storage::Cache::details::kDataSizeLimit) {
+		Ui::Toast::Show(this, tr::lng_conversation_stats_savefailed(tr::now));
+		return;
+	}
+	auto &local = _session->local();
+	local.writePref<int>(Data::ConversationCheckpointKey(peer, _account), _batch.top);
+	const auto weak = base::make_weak(this);
+	local.statisticsCache().put(key, std::move(bytes), [=](Storage::Cache::Error error) {
+		crl::on_main(weak, [=] {
+			if (error.type == Storage::Cache::Error::Type::None) {
+				_session->data().cache().remove(key);
+			} else {
+				Ui::Toast::Show(this, tr::lng_conversation_stats_savefailed(tr::now));
+			}
 		});
 	});
 }
@@ -1222,13 +1262,7 @@ void Conversation::nextHistory() {
 			}
 		}
 		if (_batch.top && (!_boundary || _added)) {
-			const auto key = Data::ConversationCacheKey(
-				_chats[_index].peer->id,
-				_account);
-			auto bytes = Encode(_batch);
-			if (!bytes.isEmpty() && bytes.size() <= Storage::kMaxFileInMemory) {
-				_session->data().cache().put(key, std::move(bytes));
-			}
+			saveSummary(Encode(_batch));
 		}
 	}
 	mergeChat();
