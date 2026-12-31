@@ -670,6 +670,7 @@ private:
 	int _messageTotal = 0;
 	int _cachedChats = 0;
 	int _scannedChats = 0;
+	int _updatedChats = 0;
 	int _failedChats = 0;
 	QStringList _scanIssues;
 	QString _waiting;
@@ -998,7 +999,7 @@ void Conversation::beginScan() {
 void Conversation::showScanProgress() {
 	const auto discovery = _findingChats;
 	const auto total = int(_chats.size());
-	const auto ready = _cachedChats + _scannedChats;
+	const auto ready = _cachedChats + _updatedChats + _scannedChats;
 	const auto border = st::windowBgOver->c.name();
 	const auto accent = st::windowActiveTextFg->c.name();
 	const auto muted = st::windowSubTextFg->c.name();
@@ -1055,6 +1056,8 @@ void Conversation::showScanProgress() {
 		};
 		body += legend(u"cache"_q, count(
 			tr::lng_conversation_stats_scanfromcache, _cachedChats))
+			+ legend(u"read"_q, count(
+				tr::lng_conversation_stats_scanupdated, _updatedChats))
 			+ legend(u"read"_q, count(
 				tr::lng_conversation_stats_scancompleted, _scannedChats))
 			+ legend(u"left"_q, count(
@@ -1248,6 +1251,8 @@ void Conversation::nextHistory() {
 		++_failedChats;
 	} else if (_boundary && !_added) {
 		++_cachedChats;
+	} else if (_boundary) {
+		++_updatedChats;
 	} else {
 		++_scannedChats;
 	}
@@ -1953,8 +1958,16 @@ void Conversation::render() {
 	if (!_partial && !_chats.empty()) {
 		body += Paragraph(tr::lng_conversation_stats_scanready(
 			tr::now,
-			lt_ready, Number(_cachedChats + _scannedChats),
+			lt_ready, Number(_cachedChats + _updatedChats + _scannedChats),
 			lt_total, Number(_chats.size())));
+	}
+	if (_cachedChats || _updatedChats || _scannedChats) {
+		body += Paragraph(tr::lng_conversation_stats_scanfromcache(
+			tr::now, lt_amount, Number(_cachedChats))
+			+ u" · "_q + tr::lng_conversation_stats_scanupdated(
+				tr::now, lt_amount, Number(_updatedChats))
+			+ u" · "_q + tr::lng_conversation_stats_scancompleted(
+				tr::now, lt_amount, Number(_scannedChats)));
 	}
 	if (_usedCache) {
 		body += Paragraph(tr::lng_conversation_stats_cached(tr::now));
